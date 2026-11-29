@@ -181,6 +181,8 @@ export interface TxInput {
   occurred_on: ISODate;
   note?: string;
   created_at?: string;
+  /** the going-out session it belongs to; undefined keeps what the row had */
+  outing_id?: string | null;
 }
 
 export async function saveTransaction(input: TxInput): Promise<Transaction> {
@@ -202,6 +204,8 @@ export async function saveTransaction(input: TxInput): Promise<Transaction> {
     category_name: input.type === 'income' || input.type === 'expense' ? input.category_name ?? null : null,
     occurred_on: input.occurred_on,
     note: (input.note ?? '').trim(),
+    // only rows that belong to an outing carry the key, so older servers keep syncing the rest
+    ...(input.outing_id !== undefined ? { outing_id: input.outing_id } : {}),
     id: input.id,
     created_at: existing?.created_at ?? input.created_at,
   } as Partial<Transaction>);
