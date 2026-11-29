@@ -7,7 +7,8 @@ import { IconTile } from './Icon';
 import { SwipeRow } from './SwipeRow';
 import { useApp } from '../lib/app';
 import { useToast } from './Toast';
-import { restore, softDelete } from '../db/repo';
+import { restore } from '../db/repo';
+import { deleteTransactions } from '../db/outings';
 
 export function txTitle(t: Transaction, accounts: Map<string, Account>, debts?: Map<string, Debt>, categories?: Map<string, Category>): string {
   if (t.debt_id) {
@@ -75,7 +76,12 @@ export function TxGroups({ txs, accounts, categories, debts, perspective }: { tx
     else groups.push({ day: t.occurred_on, items: [t] });
   }
   const del = async (t: Transaction) => {
-    await softDelete('transactions', [t.id]);
+    try {
+      await deleteTransactions([t.id]);
+    } catch (e) {
+      toast({ message: (e as Error).message, tone: 'error' });
+      return;
+    }
     toast({ message: 'Transaction deleted', action: { label: 'Undo', onPress: () => void restore('transactions', [t.id]) } });
   };
   return (
