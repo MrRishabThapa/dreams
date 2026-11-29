@@ -1,4 +1,4 @@
-import { Archive, ArrowLeftRight, Check, FileDown, Plus, RefreshCw, SlidersHorizontal, Trash2, TrendingUp } from 'lucide-react';
+import { Archive, ArrowLeftRight, Check, FileDown, Footprints, Plus, RefreshCw, SlidersHorizontal, Trash2, TrendingUp } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useState } from 'react';
 import { Sheet } from '../ui/Sheet';
@@ -215,6 +215,7 @@ export function AccountDetailSheet({ open, onClose, id, z }: { open: boolean; on
   if (!account) return <Sheet open={open} onClose={onClose} z={z}>{null}</Sheet>;
   const inv = account.kind === 'investment';
   const wallet = account.kind === 'wallet';
+  const cashPlace = account.kind === 'cash' && !!account.cash_role;
   const nudge = wallet ? confirmNudge(lastConfirmed(account.id, data?.transactions ?? [], confirmed?.[account.id] ?? null), now) : null;
 
   const more = async () => {
@@ -256,9 +257,10 @@ export function AccountDetailSheet({ open, onClose, id, z }: { open: boolean; on
           </button>
         )}
       </div>
-      <div className={`mx-4 mb-6 grid gap-2 ${wallet ? 'grid-cols-4' : 'grid-cols-3'}`}>
+      <div className={`mx-4 mb-6 grid gap-2 ${wallet || cashPlace ? 'grid-cols-4' : 'grid-cols-3'}`}>
         <Action icon={inv ? <TrendingUp size={20} /> : wallet ? <RefreshCw size={20} /> : <SlidersHorizontal size={20} />} label={inv ? 'Update value' : wallet ? 'Balance' : 'Correct'} aria={wallet ? 'Update balance' : undefined} onPress={() => openSheet({ kind: 'correct', account })} />
         {wallet && <Action icon={<FileDown size={20} />} label="Import" aria="Import statement" onPress={() => openSheet({ kind: 'import', accountId: account.id })} />}
+        {cashPlace && <Action icon={<Footprints size={20} />} label="Outings" onPress={() => openSheet({ kind: 'outings' })} />}
         <Action icon={<ArrowLeftRight size={20} />} label="Transfer" onPress={() => openSheet({ kind: 'add', type: 'transfer', accountId: account.id })} />
         <Action icon={<Plus size={20} />} label="Add" onPress={() => openSheet({ kind: 'add', accountId: account.id })} />
       </div>
