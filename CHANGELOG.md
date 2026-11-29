@@ -1,5 +1,48 @@
 # Changelog
 
+## v1.3.0 (2026-11-29)
+
+**Going out sessions**
+- **Going out** on Home asks "How much are you taking?" (keypad, defaults to the last amount, quick chips Rs 100 /
+  200 / 500 / All, never more than what's at home). It writes one **transfer** Cash at home → Cash in wallet tagged
+  with the outing, so net worth doesn't move. Only one outing can be active.
+- While out, an **Outside** card on Home shows the timer, what was carried, spent so far and the wallet now, with
+  **Add expense** and **Received** (the normal Add sheet, Wallet preselected, tagged "While out"; any category,
+  including custom ones). The + button also defaults to the Wallet while out.
+- **I'm home** asks what's left in the wallet, prefilled with the expected amount (live wallet balance =
+  before + carried + received − spent). Equal: the rest goes home. Different: the difference is shown
+  ("Rs 20 unaccounted") and logged as an **expense** (category **Untracked cash**, or any other) by default, or as an
+  **adjustment**; extra cash can be **income** or an adjustment. It is never dropped. **Keep Rs ___ in wallet**
+  leaves some there; the next outing then offers a top-up from home (0 allowed).
+- **Discard outing** reverses the top-up when nothing was logged. After 12 h, Home asks **"Still outside?"**.
+
+**Home vs wallet cash**
+- Cash is two accounts with `cash_role` home / wallet. On first start of v1.3.0 the existing cash account becomes
+  **Cash at home** (a plain "Cash" name is renamed; a custom name is kept) and **Cash in wallet** is created at
+  Rs 0 with a stable id (same on every device; never recreated if deleted). Net worth is unchanged.
+- Home shows **Cash: Home Rs X · Wallet Rs Y** in a plain card; hide-balances and the app lock apply as everywhere.
+
+**Outing history**
+- **Money → Cash → Outings** (and Outings on either cash account): date, time, duration, spent, untracked; tap for
+  carried, received, returned, kept, unaccounted and everything logged while out.
+- The monthly audit adds a small **Going out** section ("Spent outside Rs X across N outings", received, untracked),
+  also in the text export. It's display only: those are already normal expenses.
+
+**Untracked cash**
+- A missing difference becomes an "Untracked cash" expense (created on demand, stable id) so the month's spending
+  stays honest; choosing adjustment records a correction instead (not income or spending).
+
+**Safer deletes**
+- Deleting an entry that would leave a Wallet below zero is blocked with a clear message, and an outing's own
+  transfers can't be deleted on their own (discard the outing instead). Editing or deleting an outing expense
+  updates the expected balance.
+
+**Sync**
+- New synced table `outings` plus `accounts.cash_role` and `transactions.outing_id` (run the SQL in DEPLOY.md
+  first). Only rows that belong to an outing carry `outing_id`.
+- A table the server doesn't have yet now only skips that table on **pull** too (before, only push was resilient);
+  Settings → Sync shows the full SQL, which now comes straight from `supabase/migrations/`.
+
 ## v1.2.2.1 (package 1.2.3, 2026-11-26)
 
 **Profit graph fix**
