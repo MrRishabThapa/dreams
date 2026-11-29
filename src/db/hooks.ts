@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo } from 'react';
 import { db } from './db';
-import type { Account, Audit, Category, Debt, Dream, DreamEntry, Ledger, Transaction } from '../domain/types';
+import type { Account, Audit, Category, Debt, Dream, DreamEntry, Ledger, Outing, Transaction } from '../domain/types';
 import { balances, netWorthParts } from '../domain/ledger';
 
 export interface Data extends Ledger {
@@ -9,12 +9,13 @@ export interface Data extends Ledger {
   dreams: Dream[];
   dream_entries: DreamEntry[];
   audits: Audit[];
+  outings: Outing[];
 }
 
 /** Whole local dataset (personal scale: thousands of rows), reactive. */
 export function useData(): Data | undefined {
   return useLiveQuery(async () => {
-    const [accounts, transactions, debts, categories, dreams, dream_entries, audits] = await Promise.all([
+    const [accounts, transactions, debts, categories, dreams, dream_entries, audits, outings] = await Promise.all([
       db.accounts.toArray(),
       db.transactions.toArray(),
       db.debts.toArray(),
@@ -22,8 +23,9 @@ export function useData(): Data | undefined {
       db.dreams.toArray(),
       db.dream_entries.toArray(),
       db.audits.toArray(),
+      db.outings.toArray(),
     ]);
-    return { accounts, transactions, debts, categories, dreams, dream_entries, audits };
+    return { accounts, transactions, debts, categories, dreams, dream_entries, audits, outings };
   }, []);
 }
 

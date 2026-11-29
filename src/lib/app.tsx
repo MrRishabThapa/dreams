@@ -5,7 +5,12 @@ import { ensureSyncSlots } from '../db/sync';
 import type { Account, Debt, Dream, Transaction, TxType, UserSettings } from '../domain/types';
 
 export type SheetReq =
-  | { kind: 'add'; tx?: Transaction; type?: TxType; accountId?: string }
+  /** outingId: logged while out (Wallet preselected, tagged to the outing) */
+  | { kind: 'add'; tx?: Transaction; type?: TxType; accountId?: string; outingId?: string }
+  | { kind: 'goOut' }
+  | { kind: 'endOuting'; id: string }
+  | { kind: 'outings' }
+  | { kind: 'outing'; id: string; justEnded?: boolean }
   | { kind: 'account'; account?: Account }
   | { kind: 'accountDetail'; id: string }
   | { kind: 'correct'; account: Account }
