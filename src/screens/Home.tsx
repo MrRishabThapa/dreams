@@ -9,7 +9,8 @@ import { TxGroups } from '../ui/TxList';
 import { goToTab, useApp } from '../lib/app';
 import { SyncChip } from '../ui/SyncChip';
 import { useSync } from '../sync/useSync';
-import { liveDreams, liveTxs, useData, useNetWorth } from '../db/hooks';
+import { liveDreams, liveTxs, useBalances, useData, useNetWorth } from '../db/hooks';
+import { CashCard, StillOutside } from '../ui/CashCard';
 import { DreamCard } from '../sheets/DreamSheets';
 import { dreamProgress } from '../domain/dreams';
 import { monthStats, netWorthSeries } from '../domain/ledger';
@@ -96,6 +97,7 @@ export function Home() {
   const online = useOnline();
   const sync = useSync();
   const nw = useNetWorth(data);
+  const bal = useBalances(data);
   const now = today();
   const thisMonth = monthOf(now);
   const [month, setMonth] = useState(thisMonth);
@@ -156,6 +158,7 @@ export function Home() {
       }
     >
       {settings && !name && promptDone === false && <NamePrompt settingsId={settings.id} />}
+      <StillOutside data={data} />
 
       {ready && (
         <button
@@ -232,6 +235,9 @@ export function Home() {
           )}
         </section>
       </div>
+
+      {/* cash: home vs wallet, and the outing while out */}
+      <CashCard data={data} balances={bal} />
 
       {/* this month */}
       {stats && (
