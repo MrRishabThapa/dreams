@@ -1,4 +1,4 @@
-import { ChevronRight, Plus } from 'lucide-react';
+import { ChevronRight, Footprints, Plus } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Page } from '../ui/Page';
 import { IconButton, Button } from '../ui/Button';
@@ -93,6 +93,18 @@ export function MoneyScreen() {
                 </Group>
               );
             })}
+            {(data.outings.some((o) => !o.deleted_at && o.status !== 'discarded') || accounts.some((a) => a.cash_role === 'wallet')) && (
+              <Group header="Cash">
+                <Row
+                  icon={<span className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[8px] bg-[#34C759] text-white"><Footprints size={17} /></span>}
+                  title="Outings"
+                  subtitle="What you took out, spent and brought home"
+                  value={String(data.outings.filter((o) => !o.deleted_at && o.status === 'closed').length || '')}
+                  chevron
+                  onPress={() => openSheet({ kind: 'outings' })}
+                />
+              </Group>
+            )}
             <Group>
               <Row icon={<span className="flex h-[30px] w-[30px] items-center justify-center text-accent"><Plus size={22} /></span>} title="Add Account" accent onPress={() => openSheet({ kind: 'account' })} />
             </Group>
