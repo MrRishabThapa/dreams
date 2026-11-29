@@ -106,7 +106,7 @@ async function flow(page: Page, scheme: 'light' | 'dark') {
   await page.getByRole('tab', { name: 'Money' }).click();
   await page.getByRole('button', { name: /^Outings/ }).click();
   const hist = page.getByRole('dialog', { name: 'Outings' });
-  await expect(hist.getByText(/untracked Rs 20/)).toBeVisible();
+  await expect(hist.getByText(/Rs 20 untracked/)).toBeVisible();
   await shot(page, scheme, 'v130-06-history');
   await hist.getByRole('button', { name: 'Done' }).click();
 

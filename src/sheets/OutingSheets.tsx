@@ -331,11 +331,12 @@ export function OutingsSheet({ open, onClose, z }: { open: boolean; onClose: () 
                 title={outingWhen(o)}
                 subtitle={
                   <>
-                    {formatDuration(s.durationMs)} · back home <Money value={s.returned} />
-                    {s.unaccounted ? <> · <span className="text-warn">{s.unaccounted > 0 ? 'untracked' : 'extra'} <Money value={Math.abs(s.unaccounted)} /></span></> : null}
+                    {s.unaccounted ? <><span className="text-warn"><Money value={Math.abs(s.unaccounted)} /> {s.unaccounted > 0 ? 'untracked' : 'extra'}</span> · </> : null}
+                    {formatDuration(s.durationMs)}
+                    {o.note ? ` · ${o.note}` : ''}
                   </>
                 }
-                value={<Money value={s.spent + Math.max(0, s.unaccounted)} className="text-label" />}
+                value={<Money value={s.spent} className="text-label" />}
                 chevron
                 onPress={() => openSheet({ kind: 'outing', id: o.id })}
               />
