@@ -1,10 +1,11 @@
-import type { Audit, Category, DreamEntry, ISODate, Ledger, Minor, Month } from './types';
+import type { Audit, Category, DreamEntry, ISODate, Ledger, Minor, Month, Outing } from './types';
 import { monthStats, netWorthParts, inMonth, type MonthStats } from './ledger';
 import { addMonths, monthEnd, monthName, monthOf, parseISODate } from './dates';
 import { debtRemaining } from './ledger';
 import { dreamsFundedIn } from './dreams';
 import { formatMoney } from './money';
 import { walletMonths, type WalletMonth } from './wallet';
+import { outingsInMonth, type OutingMonth } from './outings';
 
 /**
  * A locked, self-contained picture of one month. Closed months render from this
@@ -24,6 +25,8 @@ export interface AuditSnapshot {
   savingsTarget: Minor | null;
   /** one section per e-wallet (eSewa…), from that account's transactions only; absent in older snapshots */
   wallets?: WalletMonth[];
+  /** going-out sessions started this month (already in income/spending: shown, never added again); absent before v1.3.0 or with none */
+  outings?: OutingMonth;
   summary: string;
   insights: string[];
 }
@@ -35,12 +38,14 @@ export interface AuditInput {
   month: Month;
   savingsTarget: Minor | null;
   symbol: string;
+  outings?: Outing[];
 }
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 export function buildAuditSnapshot(input: AuditInput): AuditSnapshot {
   const { ledger, categories, dreamEntries, month, savingsTarget, symbol } = input;
+  const outings = outingsInMonth(input.outings ?? [], ledger.transactions, month);
   const m = (v: Minor, signed = false) => formatMoney(v, { symbol, signed });
   const { byCategory, ...stats } = monthStats(ledger, month);
   const prevMonth = addMonths(month, -1);
@@ -98,6 +103,7 @@ export function buildAuditSnapshot(input: AuditInput): AuditSnapshot {
     netWorthChangePct,
     savingsTarget,
     wallets: walletMonths(ledger, month, categories),
+    ...(outings.count ? { outings } : {}),
     summary: '',
     insights: [],
   };
@@ -220,6 +226,13 @@ export function auditText(s: AuditSnapshot, symbol: string, reflection = '', clo
     lines.push(`${w.name} (e-wallet)`, `  Opening  ${m(w.opening)}`, `  In       ${m(w.totalIn, true)}`, `  Out      ${m(-w.totalOut, true)}`, `  Closing  ${m(w.closing)}`);
     if (w.fees) lines.push(`  Fees     ${m(w.fees)}`);
     if (w.topMerchants.length) lines.push(`  Top: ${w.topMerchants.slice(0, 3).map((x) => `${x.name} ${m(x.amount)}`).join(', ')}`);
+    lines.push('');
+  }
+  if (s.outings?.count) {
+    const o = s.outings;
+    lines.push('Going out', `  Spent outside ${m(o.spent)} across ${o.count} outing${o.count === 1 ? '' : 's'}`);
+    if (o.received) lines.push(`  Received ${m(o.received)}`);
+    if (o.unaccounted) lines.push(`  ${o.unaccounted > 0 ? 'Untracked' : 'Extra found'} ${m(Math.abs(o.unaccounted))}`);
     lines.push('');
   }
   lines.push('Debts', `  Borrowed ${m(st.borrowed)} · Lent ${m(st.lent)} · Repaid ${m(st.repaid)} · Collected ${m(st.collected)}`, `  Outstanding: I owe ${m(s.debtsOutstanding.iOwe)}, owed to me ${m(s.debtsOutstanding.owedToMe)}`, '');
