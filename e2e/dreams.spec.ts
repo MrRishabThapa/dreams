@@ -20,7 +20,7 @@ test('offline: fund a dream with a linked transfer (balances move, net worth unc
   await form.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(form).toBeHidden();
 
-  // add 40,000 and also move it Cash → Rainy day
+  // add 40,000 and also move it Cash at home → Rainy day (v1.3.0 renames a plain “Cash”)
   await page.getByRole('button', { name: /^Japan trip, 0%/ }).click();
   const detail = page.getByRole('dialog', { name: 'Dream detail' });
   await detail.getByRole('button', { name: 'Add Money' }).click();
@@ -33,14 +33,14 @@ test('offline: fund a dream with a linked transfer (balances move, net worth unc
   await expect(money).toBeHidden();
   await expect.poll(() => detail.getByTestId('dream-saved').getAttribute('data-value')).toBe('4000000');
   await expect(detail.getByTestId('dream-percent')).toHaveText('33%');
-  await expect(detail.getByText('Cash → Rainy day')).toBeVisible();
+  await expect(detail.getByText('Cash at home → Rainy day')).toBeVisible();
   await detail.getByRole('button', { name: 'Close' }).click();
 
   await page.getByRole('tab', { name: 'Home' }).click();
   await expect.poll(() => netWorthValue(page)).toBe(start);
   await expect(page.getByRole('region', { name: 'Dreams' }).getByRole('button', { name: /Japan trip, 33%/ })).toBeVisible();
   await page.getByRole('tab', { name: 'Money' }).click();
-  await expect(page.getByRole('button', { name: /^Cash.*Rs 60,000/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Cash at home.*Rs 60,000/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Rainy day.*Rs 40,000/ })).toBeVisible();
 
   // fund the rest (earmark only) → completes

@@ -134,7 +134,7 @@ test('hide balances blurs amounts', async ({ page }) => {
 test('correct balance writes an adjustment, not income', async ({ page }) => {
   await onboard(page, { name: 'Cash', balance: '1000' });
   await page.getByRole('tab', { name: 'Money' }).click();
-  await page.getByRole('button', { name: /^Cash/ }).click();
+  await page.getByRole('button', { name: /^Cash at home/ }).click();
   await page.getByRole('dialog', { name: 'Account detail' }).getByRole('button', { name: 'Correct' }).click();
   await page.getByLabel('Actual balance').fill('950');
   await page.getByRole('dialog', { name: 'Correct balance' }).getByRole('button', { name: 'Save' }).click();
