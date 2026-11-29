@@ -29,6 +29,8 @@ import { SettingsSheet } from './sheets/SettingsSheet';
 import { DebtDetailSheet, DebtSheet, PaymentSheet } from './sheets/DebtSheets';
 import { DreamDetailSheet, DreamMoneySheet, DreamSheet } from './sheets/DreamSheets';
 import { getMeta, migrateCategories } from './db/repo';
+import { migrateCashPlaces } from './db/outings';
+import { EndOutingSheet, GoOutSheet, OutingDetailSheet, OutingsSheet } from './sheets/OutingSheets';
 import { db } from './db/db';
 
 export function App() {
@@ -87,8 +89,10 @@ function Shell() {
 
   useEffect(() => {
     // new default categories first (stable ids, so a sync right after never duplicates them)
+    // and Home / Wallet cash places (stable Wallet id, same reason)
     void migrateCategories()
       .catch(() => undefined)
+      .then(() => migrateCashPlaces().catch(() => undefined))
       .then(() => initSync());
   }, []);
 
@@ -127,7 +131,15 @@ function SheetFor({ entry, z }: { entry: SheetEntry; z: number }) {
   const { req, open } = entry;
   switch (req.kind) {
     case 'add':
-      return <AddSheet open={open} onClose={close} z={z} tx={req.tx} type={req.type} accountId={req.accountId} />;
+      return <AddSheet open={open} onClose={close} z={z} tx={req.tx} type={req.type} accountId={req.accountId} outingId={req.outingId} />;
+    case 'goOut':
+      return <GoOutSheet open={open} onClose={close} z={z} />;
+    case 'endOuting':
+      return <EndOutingSheet open={open} onClose={close} z={z} id={req.id} />;
+    case 'outings':
+      return <OutingsSheet open={open} onClose={close} z={z} />;
+    case 'outing':
+      return <OutingDetailSheet open={open} onClose={close} z={z} id={req.id} justEnded={req.justEnded} />;
     case 'account':
       return <AccountSheet open={open} onClose={close} z={z} account={req.account} />;
     case 'accountDetail':
