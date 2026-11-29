@@ -83,16 +83,21 @@ export const DEFAULT_CATEGORY_STAMP = '2026-11-26T00:00:00.000Z';
 
 const normName = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 
-/**
- * Same id on every device for the same default category, so two devices that each seed or
- * migrate never create duplicates (sync upserts on id). UUID-shaped from SHA-256 of type + name.
- */
-export async function stableCategoryId(type: CategoryType, name: string): Promise<string> {
-  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`dreams:category:${type}:${normName(name)}`))).slice(0, 16);
+/** A UUID-shaped id from SHA-256 of a seed: the same on every device, so two devices never make duplicates. */
+export async function stableId(seed: string): Promise<string> {
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(seed))).slice(0, 16);
   bytes[6] = (bytes[6] & 0x0f) | 0x50;
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
   const h = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+/**
+ * Same id on every device for the same default category, so two devices that each seed or
+ * migrate never create duplicates (sync upserts on id).
+ */
+export function stableCategoryId(type: CategoryType, name: string): Promise<string> {
+  return stableId(`dreams:category:${type}:${normName(name)}`);
 }
 
 async function defaultRow(c: DefaultCategory, sort: number): Promise<Category> {
