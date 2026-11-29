@@ -20,6 +20,7 @@ create table public.accounts (
   icon text, color text,
   sort int not null default 0,
   archived boolean not null default false,
+  cash_role text check (cash_role in ('home','wallet')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   deleted_at timestamptz,
@@ -52,6 +53,7 @@ create table public.transactions (
   note text not null default '',
   debt_id uuid,
   debt_event text check (debt_event in ('open','pay')),
+  outing_id uuid,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   deleted_at timestamptz,
@@ -131,10 +133,34 @@ create table public.user_settings (
   server_modified_at timestamptz not null default now()
 );
 
+create table public.outings (
+  id uuid primary key,
+  user_id uuid not null default auth.uid(),
+  started_at timestamptz not null,
+  ended_at timestamptz,
+  status text not null check (status in ('active','closed','discarded')),
+  home_account_id uuid not null,
+  wallet_account_id uuid not null,
+  wallet_start_minor bigint not null default 0,
+  carried_minor bigint not null default 0,
+  returned_minor bigint not null default 0,
+  kept_minor bigint not null default 0,
+  unaccounted_minor bigint not null default 0,
+  unaccounted_as text check (unaccounted_as in ('expense','income','adjust')),
+  start_tx_id uuid,
+  end_tx_id uuid,
+  diff_tx_id uuid,
+  note text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz,
+  server_modified_at timestamptz not null default now()
+);
+
 do $$
 declare t text;
 begin
-  foreach t in array array['accounts','categories','transactions','debts','dreams','dream_entries','audits','user_settings'] loop
+  foreach t in array array['accounts','categories','transactions','debts','dreams','dream_entries','audits','user_settings','outings'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('create policy "own rows" on public.%I for all using (user_id = auth.uid()) with check (user_id = auth.uid())', t);
     execute format('create trigger touch before insert or update on public.%I for each row execute function public.touch_row()', t);
@@ -148,6 +174,39 @@ end $$;
 
 -- v1.2.2: the name in the Home greeting
 alter table public.user_settings add column if not exists display_name text;
+
+-- v1.3.0: going-out cash sessions (Home vs Wallet cash)
+alter table public.accounts add column if not exists cash_role text check (cash_role in ('home','wallet'));
+alter table public.transactions add column if not exists outing_id uuid;
+create table if not exists public.outings (
+  id uuid primary key,
+  user_id uuid not null default auth.uid(),
+  started_at timestamptz not null,
+  ended_at timestamptz,
+  status text not null check (status in ('active','closed','discarded')),
+  home_account_id uuid not null,
+  wallet_account_id uuid not null,
+  wallet_start_minor bigint not null default 0,
+  carried_minor bigint not null default 0,
+  returned_minor bigint not null default 0,
+  kept_minor bigint not null default 0,
+  unaccounted_minor bigint not null default 0,
+  unaccounted_as text check (unaccounted_as in ('expense','income','adjust')),
+  start_tx_id uuid,
+  end_tx_id uuid,
+  diff_tx_id uuid,
+  note text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz,
+  server_modified_at timestamptz not null default now()
+);
+alter table public.outings enable row level security;
+drop policy if exists "own rows" on public.outings;
+create policy "own rows" on public.outings for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+drop trigger if exists touch on public.outings;
+create trigger touch before insert or update on public.outings for each row execute function public.touch_row();
+create index if not exists outings_user_id_server_modified_at_idx on public.outings (user_id, server_modified_at);
 
 -- make PostgREST pick up new columns right away
 notify pgrst, 'reload schema';
