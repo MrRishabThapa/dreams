@@ -30,6 +30,22 @@ export function appVersionName(pkgVersion: string = __APP_VERSION__): string {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: '1.3.0',
+    date: '2026-11-29',
+    groups: {
+      new: [
+        { keyword: 'Going out sessions', text: 'tap “Going out” on Home, say how much cash you’re taking, and Dreams moves it from home to your wallet. While you’re out, an Outside card shows the time, what you carried, what you’ve spent and what should be in your wallet. Tap “I’m home” to bring the rest back.' },
+        { keyword: 'Home vs wallet cash', text: 'your cash is now two places, Cash at home and Cash in wallet, and Home shows both. Your existing cash became Cash at home; net worth didn’t change. You can keep some cash in the wallet for next time.' },
+        { keyword: 'Outing history', text: 'Money → Cash → Outings lists every outing with what you carried, spent, received and brought back, and what you logged while out. The monthly audit adds a small “Going out” section.' },
+        { keyword: 'Untracked cash', text: 'if your wallet has less than expected when you get home, the difference is logged as an “Untracked cash” expense (or an adjustment, if you choose), so nothing silently disappears. Extra cash can be income or an adjustment.' },
+      ],
+      improved: [
+        { keyword: 'Safer deletes', text: 'deleting an entry that would leave your wallet below zero is blocked with a clear message.' },
+        { keyword: 'Sync reliability', text: 'a table the server doesn’t have yet only holds back that table, for downloads too.' },
+      ],
+    },
+  },
+  {
     version: '1.2.3',
     label: '1.2.2.1',
     date: '2026-11-26',
