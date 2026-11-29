@@ -64,7 +64,7 @@ export function AuditScreen() {
   const live = useMemo(
     () =>
       data && !closed
-        ? buildAuditSnapshot({ ledger: data, categories: data.categories, dreamEntries: data.dream_entries, month, savingsTarget: settings?.monthly_savings_target_minor ?? null, symbol })
+        ? buildAuditSnapshot({ ledger: data, categories: data.categories, dreamEntries: data.dream_entries, month, savingsTarget: settings?.monthly_savings_target_minor ?? null, symbol, outings: data.outings })
         : null,
     [data, closed, month, settings?.monthly_savings_target_minor, symbol],
   );
@@ -352,6 +352,16 @@ function Report({ snap, closed, closedAt, isCurrent, onCategory, footer }: { sna
       {(snap.wallets ?? []).map((w) => (
         <WalletCard key={w.accountId} w={w} title={`${w.name} · e-wallet`} />
       ))}
+
+      {/* 5c. going out: already counted in spending above; shown so cash spent outside is visible */}
+      {snap.outings && snap.outings.count > 0 && (
+        <Card title="Going out">
+          <Line label={`Spent outside · ${snap.outings.count} outing${snap.outings.count === 1 ? '' : 's'}`} value={snap.outings.spent} signed={false} />
+          {snap.outings.received !== 0 && <Line label="Received while out" value={snap.outings.received} signed={false} />}
+          {snap.outings.unaccounted !== 0 && <Line label={snap.outings.unaccounted > 0 ? 'Untracked cash' : 'Extra cash found'} value={Math.abs(snap.outings.unaccounted)} signed={false} />}
+          <p className="pt-1 text-footnote text-label-2">Already part of the spending above, not added again.</p>
+        </Card>
+      )}
 
       {/* 6. debts */}
       <Card title="Debts">
