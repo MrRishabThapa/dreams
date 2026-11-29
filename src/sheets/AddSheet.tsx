@@ -1,4 +1,4 @@
-import { CalendarDays, ArrowRight, ChevronDown, ChevronUp, Plus, Search, Trash2 } from 'lucide-react';
+import { CalendarDays, ArrowRight, ChevronDown, ChevronUp, Plus, Search, Trash2, Wallet } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Sheet } from '../ui/Sheet';
@@ -11,7 +11,9 @@ import { useToast } from '../ui/Toast';
 import { useConfirm } from '../ui/ActionSheet';
 import { useApp } from '../lib/app';
 import { liveAccounts, liveCategories, useData } from '../db/hooks';
-import { getMeta, restore, saveTransaction, softDelete } from '../db/repo';
+import { getMeta, restore, saveTransaction } from '../db/repo';
+import { deleteTransactions } from '../db/outings';
+import { activeOuting } from '../domain/outings';
 import { evalExpression, formatMoney, MINUS } from '../domain/money';
 import { addDays, shortDate, today } from '../domain/dates';
 import type { Transaction, TxType } from '../domain/types';
@@ -30,7 +32,7 @@ function toExpr(minor: number): string {
   return p ? `${w}.${String(p).padStart(2, '0').replace(/0$/, '')}` : String(w);
 }
 
-export function AddSheet({ open, onClose, tx, type, accountId, z }: { open: boolean; onClose: () => void; tx?: Transaction; type?: TxType; accountId?: string; z: number }) {
+export function AddSheet({ open, onClose, tx, type, accountId, outingId, z }: { open: boolean; onClose: () => void; tx?: Transaction; type?: TxType; accountId?: string; outingId?: string; z: number }) {
   const data = useData();
   const { symbol, openSheet } = useApp();
   const toast = useToast();
@@ -53,11 +55,14 @@ export function AddSheet({ open, onClose, tx, type, accountId, z }: { open: bool
 
   const accounts = liveAccounts(data);
   const lastAccount = useLiveQuery(() => getMeta<string | null>('lastAccountId', null), []);
+  // while out, new entries default to the wallet and belong to the outing
+  const outing = data ? (outingId ? data.outings.find((o) => o.id === outingId && o.status === 'active') : activeOuting(data.outings)) : undefined;
+  const tagged = editing ? data?.outings.find((o) => o.id === tx!.outing_id) : outing;
 
-  // default account: last used → first account
+  // default account: the wallet while out → last used → first account
   useEffect(() => {
-    if (acct || !data) return;
-    const pick = accounts.find((a) => a.id === lastAccount) ?? accounts[0];
+    if (acct || !data || lastAccount === undefined) return;
+    const pick = (outing && accounts.find((a) => a.id === outing.wallet_account_id)) ?? accounts.find((a) => a.id === lastAccount) ?? accounts[0];
     if (pick) setAcct(pick.id);
   }, [data, lastAccount]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -101,6 +106,10 @@ export function AddSheet({ open, onClose, tx, type, accountId, z }: { open: bool
   const account = accounts.find((a) => a.id === acct) ?? data?.accounts.find((a) => a.id === acct);
   const toAccount = accounts.find((a) => a.id === toAcct) ?? data?.accounts.find((a) => a.id === toAcct);
   const color = mode === 'income' ? 'text-income' : mode === 'expense' ? 'text-label' : 'text-accent';
+  /** this entry is part of the outing: on its wallet, and money in or out (not a transfer) */
+  const inOuting = !!tagged && acct === tagged.wallet_account_id && mode !== 'transfer' && !isAdjust;
+  // a new entry is tagged only while out; an edit keeps its tag unless moved off the wallet
+  const outingField = editing ? (tx!.outing_id ? (inOuting ? tx!.outing_id : null) : undefined) : inOuting ? tagged!.id : undefined;
 
   const reset = () => {
     setExpr('');
@@ -133,6 +142,7 @@ export function AddSheet({ open, onClose, tx, type, accountId, z }: { open: bool
         category_name: category.name,
         occurred_on: date,
         note,
+        outing_id: outingField,
       });
     } catch (e) {
       toast({ message: (e as Error).message, tone: 'error' });
@@ -147,7 +157,12 @@ export function AddSheet({ open, onClose, tx, type, accountId, z }: { open: bool
   const del = async () => {
     if (!tx) return;
     if (!(await confirm('This transaction will be deleted.', 'Delete Transaction'))) return;
-    await softDelete('transactions', [tx.id]);
+    try {
+      await deleteTransactions([tx.id]);
+    } catch (e) {
+      toast({ message: (e as Error).message, tone: 'error' });
+      return;
+    }
     onClose();
     toast({ message: 'Transaction deleted', action: { label: 'Undo', onPress: () => void restore('transactions', [tx.id]) } });
   };
@@ -218,6 +233,11 @@ export function AddSheet({ open, onClose, tx, type, accountId, z }: { open: bool
                 {toAccount?.name ?? 'To…'} <ChevronDown size={14} className="ml-0.5 inline text-label-2" />
               </Chip>
             </>
+          )}
+          {inOuting && (
+            <span className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--accent)_15%,transparent)] px-3 text-[15px] font-medium text-accent" data-testid="outing-tag">
+              <Wallet size={15} /> While out
+            </span>
           )}
           <Chip active={date === today()} onClick={() => setDate(today())}>Today</Chip>
           <Chip active={date === addDays(today(), -1)} onClick={() => setDate(addDays(today(), -1))}>Yesterday</Chip>
