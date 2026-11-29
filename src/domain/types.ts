@@ -24,7 +24,12 @@ export interface Account extends Base {
   color: string | null;
   sort: number;
   archived: boolean;
+  /** cash accounts only: which of the two cash places this is (v1.3.0). Missing on older rows. */
+  cash_role?: CashRole | null;
 }
+
+/** "Cash at home" and "Cash in wallet": going-out sessions move cash between them. */
+export type CashRole = 'home' | 'wallet';
 
 export type CategoryType = 'income' | 'expense';
 
@@ -50,6 +55,39 @@ export interface Transaction extends Base {
   note: string;
   debt_id: string | null;
   debt_event: 'open' | 'pay' | null;
+  /** the going-out session this belongs to (v1.3.0). Missing on older rows. */
+  outing_id?: string | null;
+}
+
+export type OutingStatus = 'active' | 'closed' | 'discarded';
+
+/**
+ * One "Going out" session: cash moves Home → Wallet at the start and back at the end.
+ * Everything that changes a balance is a normal transaction tagged with `outing_id`;
+ * the amounts here are the session's own record (what was carried, kept, returned).
+ */
+export interface Outing extends Base {
+  started_at: string;
+  ended_at: string | null;
+  status: OutingStatus;
+  home_account_id: string;
+  wallet_account_id: string;
+  /** what was already in the wallet before the top-up */
+  wallet_start_minor: Minor;
+  /** moved Home → Wallet at the start */
+  carried_minor: Minor;
+  /** moved Wallet → Home at the end */
+  returned_minor: Minor;
+  /** left in the wallet at the end */
+  kept_minor: Minor;
+  /** expected − counted at the end: positive = missing, negative = extra found */
+  unaccounted_minor: Minor;
+  /** how the difference was recorded */
+  unaccounted_as: 'expense' | 'income' | 'adjust' | null;
+  start_tx_id: string | null;
+  end_tx_id: string | null;
+  diff_tx_id: string | null;
+  note: string;
 }
 
 export interface Debt extends Base {
