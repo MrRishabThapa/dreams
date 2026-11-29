@@ -6,6 +6,8 @@ import { classify, SyncError } from './errors';
 import { supabaseRemote, type Remote, type RemoteRow, type Cursor } from './remote';
 import type { Category, Transaction } from '../domain/types';
 import { DEFAULT_CATEGORIES } from '../lib/catalog';
+import { endOuting, migrateCashPlaces, startOuting } from '../db/outings';
+import { activeOuting } from '../domain/outings';
 
 /* ---------- a fake Supabase that behaves like schema.sql ---------- */
 
@@ -20,6 +22,11 @@ class FakeServer implements Remote {
   failOnUpsert: number | null = null;
   /** columns the server doesn't have yet, per table (like a project that missed a schema change) */
   missing: Partial<Record<SyncedTable, string[]>> = {};
+  /** tables the server doesn't have at all (a project that missed a new table) */
+  missingTables = new Set<SyncedTable>();
+  private noTable(table: SyncedTable) {
+    if (this.missingTables.has(table)) throw classify({ code: 'PGRST205', message: `Could not find the table 'public.${table}' in the schema cache` }, 404);
+  }
   /** runs before an upsert resolves (to simulate a local edit during upload) */
   beforeResolve: (() => Promise<void>) | null = null;
 
@@ -33,6 +40,7 @@ class FakeServer implements Remote {
   }
   async upsert(table: SyncedTable, rows: Record<string, unknown>[]) {
     this.upserts++;
+    this.noTable(table);
     if (this.failOnUpsert === this.upserts) throw new SyncError('server', 'boom');
     for (const col of this.missing[table] ?? []) {
       // what PostgREST answers (400, PGRST204); the whole statement fails
@@ -55,6 +63,7 @@ class FakeServer implements Remote {
     if (this.beforeResolve) await this.beforeResolve();
   }
   async pullAfter(table: SyncedTable, cursor: Cursor | null, limit: number) {
+    this.noTable(table);
     return [...this.t(table).values()]
       .sort((a, b) => (a.server_modified_at === b.server_modified_at ? a.id.localeCompare(b.id) : a.server_modified_at.localeCompare(b.server_modified_at)))
       .filter((r) => !cursor || r.server_modified_at > cursor.ts || (r.server_modified_at === cursor.ts && r.id > cursor.id))
@@ -254,6 +263,44 @@ describe('sync errors are human-readable', () => {
     expect(r2.error).toBeNull();
     expect(await pendingCount()).toBe(0);
     expect(server.t('user_settings').get(s.id)!.display_name).toBe('Rishab');
+  });
+
+  it('a v1.2 server (no outings table, no cash_role/outing_id): only those wait; after the SQL an outing reaches device B intact', async () => {
+    await setupA();
+    await migrateCashPlaces();
+    const o = await startOuting(30_000);
+    server.missingTables.add('outings');
+    server.missing.accounts = ['cash_role'];
+    server.missing.transactions = ['outing_id'];
+
+    const r = await syncAll(server);
+    expect(r.error?.kind).toBe('schema');
+    expect(r.error?.message).toMatch(/run the schema SQL/);
+    expect(server.t('categories').size).toBe(DEFAULT_CATEGORIES.length);
+    expect(server.t('user_settings').size).toBe(1);
+    expect((await db.outings.get(o.id))!.dirty).toBe(1);
+    expect((await db.accounts.toArray()).every((a) => a.dirty === 1)).toBe(true);
+
+    // Rishab runs the SQL
+    server.missingTables.clear();
+    server.missing = {};
+    expect((await syncAll(server)).error).toBeNull();
+    expect(await pendingCount()).toBe(0);
+
+    await useDevice('B');
+    expect((await syncAll(server)).error).toBeNull();
+    const outings = await db.outings.toArray();
+    expect(activeOuting(outings)?.id).toBe(o.id);
+    expect(outings[0].started_at).toBe(o.started_at);
+    const start = (await db.transactions.get(o.start_tx_id!))!;
+    expect(start.outing_id).toBe(o.id);
+    expect((await db.accounts.toArray()).map((a) => a.cash_role).filter(Boolean).sort()).toEqual(['home', 'wallet']);
+    // B ends it; A sees it closed after a sync
+    await endOuting(o.id, { counted: null });
+    expect((await syncAll(server)).error).toBeNull();
+    await useDevice('A');
+    expect((await syncAll(server)).error).toBeNull();
+    expect((await db.outings.get(o.id))!.status).toBe('closed');
   });
 
   it('other errors still stop the sync without losing anything', async () => {

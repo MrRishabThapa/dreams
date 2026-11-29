@@ -7,7 +7,8 @@ import { restoreBackup, buildBackup } from './backup';
 import { demoYear } from '../../scripts/demo-year.mjs';
 import { setAutoLock, setFaceId, setPin } from '../lib/lock';
 import { toRemote } from '../sync/engine';
-import { NEWER_COLUMNS } from '../sync/schema';
+import { NEWER_COLUMNS, schemaFixSQL } from '../sync/schema';
+import { endOuting, migrateCashPlaces, startOuting } from './outings';
 
 // v4 from crypto.randomUUID(); v5-shaped stable ids for default categories
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[45][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -55,13 +56,39 @@ describe('sync readiness (no network)', () => {
     }
   });
 
+  it('every field an outing writes (outing, tagged transactions, cash places) has a column in schema.sql', async () => {
+    await createAccount({ name: 'Cash', kind: 'cash', opening_minor: 50_000 });
+    await migrateCashPlaces();
+    const o = await startOuting(15_000);
+    await endOuting(o.id, { counted: 10_000, keep: 2_000 });
+    const cols = schemaColumns();
+    const b = await buildBackup();
+    for (const t of ['outings', 'transactions', 'accounts', 'categories'] as const) {
+      expect(b.tables[t].length, t).toBeGreaterThan(0);
+      for (const row of b.tables[t]) for (const k of Object.keys(row)) expect(cols[t], `${t}.${k} missing in schema.sql`).toContain(k);
+    }
+  });
+
   it('every newer column is in schema.sql, both in its table and in the idempotent schema-changes block', () => {
     const cols = schemaColumns();
+    const block = sql.slice(sql.indexOf('Schema changes after the first release'));
     for (const c of NEWER_COLUMNS) {
       expect(cols[c.table]).toContain(c.column);
-      expect(sql).toContain(`alter table public.${c.table} add column if not exists ${c.column}`);
+      if (c.column === 'id') expect(block).toContain(`create table if not exists public.${c.table} (`);
+      else expect(block).toContain(`alter table public.${c.table} add column if not exists ${c.column}`);
     }
+    // the fix SQL shown in the app is exactly what schema.sql runs
+    for (const line of schemaFixSQL().split('\n')) expect(block, line).toContain(line);
+    expect(schemaFixSQL().trimEnd().endsWith("notify pgrst, 'reload schema';")).toBe(true);
     expect(sql.trimEnd().endsWith("notify pgrst, 'reload schema';")).toBe(true);
+  });
+
+  it('the v1.3.0 block is safe to run again: no bare create table/policy/trigger/index', () => {
+    const block = sql.slice(sql.indexOf('-- v1.3.0'));
+    expect(block).not.toMatch(/create table public\./);
+    for (const m of block.matchAll(/create policy "([^"]+)" on public\.(\w+)/g)) expect(block).toContain(`drop policy if exists "${m[1]}" on public.${m[2]};`);
+    for (const m of block.matchAll(/create trigger (\w+) .* on public\.(\w+)/g)) expect(block).toContain(`drop trigger if exists ${m[1]} on public.${m[2]};`);
+    expect(block).not.toMatch(/create index on/);
   });
 
   it('device-local lock settings (PIN hash, Face ID credential, timeout) never reach user_settings or the sync payload', async () => {
