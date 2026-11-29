@@ -18,6 +18,12 @@
 5. If a synced table gets a new column: add it to its `create table` in `supabase/schema.sql`, to the
    idempotent "Schema changes" block at the end, to `NEWER_COLUMNS` in `src/sync/schema.ts`, and to the
    DEPLOY.md table. Rishab runs the SQL **before** the release is deployed.
+6. A new synced table: add its `create table` (and its name to the RLS/trigger/index loop) in `schema.sql`;
+   in the "Schema changes" block use `create table if not exists`, `drop policy/trigger if exists` before
+   creating them, and `create index if not exists` (a test checks the block is rerunnable). Put the same SQL in
+   a new `supabase/migrations/` file and add it to `SCHEMA_CHANGES` in `src/sync/schema.ts` (the app shows that
+   SQL in Settings → Sync), add `{ table, column: 'id' }` to `NEWER_COLUMNS`, add it to `SYNCED_TABLES` and a
+   new Dexie version in `src/db/db.ts`, and to `REQUIRED` in `src/db/backup.ts`.
 
 If `package.json` and the newest patch-notes entry disagree, both `npm test` (`src/data/patchNotes.test.ts`)
 and `npm run build` fail, so a release can't ship without its notes.
