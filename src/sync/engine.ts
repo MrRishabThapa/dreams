@@ -15,7 +15,7 @@ import { classify, SyncError } from './errors';
 
 export const PUSH_BATCH = 500;
 export const PULL_BATCH = 1000;
-const TS_FIELDS = ['created_at', 'updated_at', 'deleted_at', 'closed_at', 'completed_at'];
+const TS_FIELDS = ['created_at', 'updated_at', 'deleted_at', 'closed_at', 'completed_at', 'started_at', 'ended_at'];
 /** Local row → server row (drops the local-only flag). */
 export function toRemote(row: Record<string, unknown>): Record<string, unknown> {
   const { dirty: _d, ...rest } = row;
@@ -86,9 +86,9 @@ export interface SyncResult {
 
 /**
  * Push every table, then pull every table. Stops at the first error (offline, auth, paused,
- * server); nothing is lost. A schema error (the server lacks a column the app sends) only
- * skips pushing that table: its rows stay dirty for the next sync, every other table still
- * pushes and pulls, and the schema error is reported at the end.
+ * server); nothing is lost. A schema error (the server lacks a column or table the app uses)
+ * only skips that table: its rows stay dirty and its pull cursor stays put for the next sync,
+ * every other table still pushes and pulls, and the schema error is reported at the end.
  */
 export async function syncAll(remote: Remote): Promise<SyncResult> {
   let pushed = 0;
@@ -104,7 +104,16 @@ export async function syncAll(remote: Remote): Promise<SyncResult> {
         schemaError ??= err;
       }
     }
-    for (const t of SYNCED_TABLES) pulled += await pullTable(remote, t);
+    for (const t of SYNCED_TABLES) {
+      try {
+        pulled += await pullTable(remote, t);
+      } catch (e) {
+        // a table the server doesn't have yet (e.g. outings before the v1.3.0 SQL): skip it, keep its cursor
+        const err = classify(e);
+        if (err.kind !== 'schema') throw err;
+        schemaError ??= err;
+      }
+    }
     if (!schemaError) await setMeta('sync:lastSyncedAt', new Date().toISOString());
     return { pushed, pulled, error: schemaError };
   } catch (e) {
