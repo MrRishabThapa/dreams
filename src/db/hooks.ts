@@ -32,7 +32,10 @@ export function useData(): Data | undefined {
 }
 
 export function liveAccounts(d: Data | undefined, includeArchived = false): Account[] {
-  return (d?.accounts ?? []).filter((a) => !a.deleted_at && (includeArchived || !a.archived)).sort((a, b) => a.sort - b.sort);
+  // Cash at home and Cash in wallet share a sort value: home first, then by age
+  return (d?.accounts ?? [])
+    .filter((a) => !a.deleted_at && (includeArchived || !a.archived))
+    .sort((a, b) => a.sort - b.sort || (a.cash_role ?? '').localeCompare(b.cash_role ?? '') || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
 }
 
 export function liveTxs(d: Data | undefined): Transaction[] {
