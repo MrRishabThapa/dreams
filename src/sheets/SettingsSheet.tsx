@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Cloud, CloudOff, Download, FileSpreadsheet, Footprints, Lock, ScrollText, Tags, Upload } from 'lucide-react';
+import { Cloud, CloudOff, Download, FileSpreadsheet, Footprints, Lock, ScrollText, ShieldCheck, Tags, Upload } from 'lucide-react';
 import { SyncChip } from '../ui/SyncChip';
 import { useSync } from '../sync/useSync';
 import { Sheet } from '../ui/Sheet';
@@ -11,6 +11,7 @@ import { Toggle } from '../ui/bits';
 import { useToast } from '../ui/Toast';
 import { useActionSheet } from '../ui/ActionSheet';
 import { useRestore } from '../ui/useRestore';
+import { useReview } from '../ui/Review';
 import { useApp } from '../lib/app';
 import { getMeta, patch, resetAll } from '../db/repo';
 import { useData } from '../db/hooks';
@@ -30,6 +31,7 @@ export function SettingsSheet({ open, onClose, z }: { open: boolean; onClose: ()
   const ask = useActionSheet();
   const restore = useRestore({ confirmReplace: true, onDone: onClose });
   const sync = useSync();
+  const { prefs } = useReview();
   const [name, setName] = useState(settings?.display_name ?? '');
   const [symbol, setSymbol] = useState(settings?.symbol ?? 'Rs');
   const [target, setTarget] = useState(settings?.monthly_savings_target_minor ? formatMoney(settings.monthly_savings_target_minor, { bare: true }).replace(/,/g, '') : '');
@@ -45,6 +47,8 @@ export function SettingsSheet({ open, onClose, z }: { open: boolean; onClose: ()
   }, []);
 
   if (!settings) return null;
+  const onCount = Object.values(prefs.on).filter(Boolean).length;
+  const confirmSummary = onCount === Object.keys(prefs.on).length ? 'All' : onCount === 0 ? 'Off' : `${onCount} on`;
 
   const hasData = !!data && data.transactions.some((t) => !t.deleted_at);
   // with sync on there is a cloud copy, so the backup nudge goes quiet
@@ -132,8 +136,9 @@ export function SettingsSheet({ open, onClose, z }: { open: boolean; onClose: ()
         </Row>
       </Group>
 
-      <Group header="Security" className="mt-6" footer="A screen lock: it hides Dreams from others, it doesn’t encrypt this iPhone’s data.">
+      <Group header="Security" className="mt-6" footer="App Lock is a screen lock: it hides Dreams from others, it doesn’t encrypt this iPhone’s data. Confirmations show what will change before money is saved.">
         <Row icon={ic(<Lock size={20} />)} title="App Lock" value={lockOn ? (lockOn === 'face' ? 'Face ID' : 'PIN') : 'Off'} chevron onPress={() => openSheet({ kind: 'appLock' })} />
+        <Row icon={ic(<ShieldCheck size={20} />)} title="Confirmations" value={confirmSummary} chevron onPress={() => openSheet({ kind: 'confirmations' })} />
       </Group>
 
       <Group header="Money" className="mt-6" footer="Amounts use lakh/crore grouping, e.g. Rs 1,20,000.">
