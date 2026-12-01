@@ -7,7 +7,10 @@ import { IconTile } from './Icon';
 import { SwipeRow } from './SwipeRow';
 import { useApp } from '../lib/app';
 import { useToast } from './Toast';
-import { restore } from '../db/repo';
+import { useData } from '../db/hooks';
+import { recordChanges } from '../db/undo';
+import { txPreview } from '../domain/confirm';
+import { useTxReview } from './moneyReview';
 import { deleteTransactions } from '../db/outings';
 
 export function txTitle(t: Transaction, accounts: Map<string, Account>, debts?: Map<string, Debt>, categories?: Map<string, Category>): string {
@@ -75,14 +78,20 @@ export function TxGroups({ txs, accounts, categories, debts, perspective }: { tx
     if (g && g.day === t.occurred_on) g.items.push(t);
     else groups.push({ day: t.occurred_on, items: [t] });
   }
+  const data = useData();
+  const review = useTxReview();
   const del = async (t: Transaction) => {
+    if (!data) return;
+    if ((await review.ask({ data, before: t })) !== 'confirm') return;
+    const changes = txPreview(data.accounts, data.transactions, t, undefined).changes;
+    let undo;
     try {
-      await deleteTransactions([t.id]);
+      ({ undo } = await recordChanges(() => deleteTransactions([t.id])));
     } catch (e) {
       toast({ message: (e as Error).message, tone: 'error' });
       return;
     }
-    toast({ message: 'Transaction deleted', action: { label: 'Undo', onPress: () => void restore('transactions', [t.id]) } });
+    review.done('Deleted', t, changes, undo);
   };
   return (
     <div className="flex flex-col gap-5">
