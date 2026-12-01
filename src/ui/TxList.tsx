@@ -11,7 +11,7 @@ import { useData } from '../db/hooks';
 import { recordChanges } from '../db/undo';
 import { txPreview } from '../domain/confirm';
 import { useTxReview } from './moneyReview';
-import { deleteTransactions } from '../db/outings';
+import { deleteProblem, deleteTransactions } from '../db/outings';
 
 export function txTitle(t: Transaction, accounts: Map<string, Account>, debts?: Map<string, Debt>, categories?: Map<string, Category>): string {
   if (t.debt_id) {
@@ -82,6 +82,8 @@ export function TxGroups({ txs, accounts, categories, debts, perspective }: { tx
   const review = useTxReview();
   const del = async (t: Transaction) => {
     if (!data) return;
+    const problem = await deleteProblem([t.id]);
+    if (problem) return toast({ message: problem, tone: 'error' });
     if ((await review.ask({ data, before: t })) !== 'confirm') return;
     const changes = txPreview(data.accounts, data.transactions, t, undefined).changes;
     let undo;

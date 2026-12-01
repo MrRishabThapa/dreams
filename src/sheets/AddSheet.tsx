@@ -15,7 +15,7 @@ import { purposeOf } from '../domain/purposes';
 import { useApp } from '../lib/app';
 import { liveAccounts, liveCategories, useData } from '../db/hooks';
 import { getMeta, saveTransaction } from '../db/repo';
-import { deleteTransactions } from '../db/outings';
+import { deleteProblem, deleteTransactions } from '../db/outings';
 import { activeOuting } from '../domain/outings';
 import { evalExpression, formatMoney, MINUS } from '../domain/money';
 import { addDays, shortDate, today } from '../domain/dates';
@@ -171,6 +171,8 @@ export function AddSheet({ open, onClose, tx, type, accountId, outingId, z }: { 
 
   const del = async () => {
     if (!tx || !data) return;
+    const problem = await deleteProblem([tx.id]);
+    if (problem) return toast({ message: problem, tone: 'error' });
     if ((await review.ask({ data, before: tx })) !== 'confirm') return;
     const changes = txPreview(data.accounts, data.transactions, tx, undefined).changes;
     let undo;
