@@ -8,10 +8,13 @@ import { Keypad, applyKey, type KeyValue } from '../ui/Keypad';
 import { Chip } from '../ui/bits';
 import { Icon, IconTile } from '../ui/Icon';
 import { useToast } from '../ui/Toast';
-import { useConfirm } from '../ui/ActionSheet';
+import { useTxReview } from '../ui/moneyReview';
+import { recordChanges } from '../db/undo';
+import { txPreview } from '../domain/confirm';
+import { purposeOf } from '../domain/purposes';
 import { useApp } from '../lib/app';
 import { liveAccounts, liveCategories, useData } from '../db/hooks';
-import { getMeta, restore, saveTransaction } from '../db/repo';
+import { getMeta, saveTransaction } from '../db/repo';
 import { deleteTransactions } from '../db/outings';
 import { activeOuting } from '../domain/outings';
 import { evalExpression, formatMoney, MINUS } from '../domain/money';
@@ -36,7 +39,7 @@ export function AddSheet({ open, onClose, tx, type, accountId, outingId, z }: { 
   const data = useData();
   const { symbol, openSheet } = useApp();
   const toast = useToast();
-  const confirm = useConfirm();
+  const review = useTxReview();
   const editing = !!tx;
   const isAdjust = tx?.type === 'adjust';
 
@@ -58,6 +61,7 @@ export function AddSheet({ open, onClose, tx, type, accountId, outingId, z }: { 
   // while out, new entries default to the wallet and belong to the outing
   const outing = data ? (outingId ? data.outings.find((o) => o.id === outingId && o.status === 'active') : activeOuting(data.outings)) : undefined;
   const tagged = editing ? data?.outings.find((o) => o.id === tx!.outing_id) : outing;
+  const purposeById = useMemo(() => new Map((data?.outing_purposes ?? []).map((p) => [p.id, p])), [data]);
 
   // default account: the wallet while out → last used → first account
   useEffect(() => {
@@ -131,40 +135,53 @@ export function AddSheet({ open, onClose, tx, type, accountId, outingId, z }: { 
       const other = liveCategories(data, mode).find((c) => c.name === 'Other');
       category = { id: other?.id ?? null, name: other?.name ?? 'Other' };
     }
+    if (!data) return;
+    const type: TxType = isAdjust ? 'adjust' : mode;
+    const shape = { type, amount_minor: signed, account_id: acct, to_account_id: mode === 'transfer' ? toAcct : null, occurred_on: date, category_name: type === 'transfer' || type === 'adjust' ? null : category.name, note };
+    // nothing is written until Confirm; Edit keeps the form as it is, Cancel drops the entry
+    const answer = await review.ask({ data, before: tx, after: shape, purposeName: inOuting ? purposeOf(tagged!, purposeById)?.name ?? 'While out' : null });
+    if (answer === 'edit') return;
+    if (answer === 'cancel') return onClose();
+    const changes = txPreview(data.accounts, data.transactions, tx, shape).changes;
+    let undo;
     try {
-      await saveTransaction({
-        id: tx?.id,
-        type: isAdjust ? 'adjust' : mode,
-        amount_minor: signed,
-        account_id: acct,
-        to_account_id: mode === 'transfer' ? toAcct : null,
-        category_id: category.id,
-        category_name: category.name,
-        occurred_on: date,
-        note,
-        outing_id: outingField,
-      });
+      ({ undo } = await recordChanges(() =>
+        saveTransaction({
+          id: tx?.id,
+          type,
+          amount_minor: signed,
+          account_id: acct,
+          to_account_id: mode === 'transfer' ? toAcct : null,
+          category_id: category.id,
+          category_name: category.name,
+          occurred_on: date,
+          note,
+          outing_id: outingField,
+        }),
+      ));
     } catch (e) {
       toast({ message: (e as Error).message, tone: 'error' });
       return;
     }
-    if (again) {
-      toast({ message: `Saved ${formatMoney(value, { symbol })}` });
-      reset();
-    } else onClose();
+    const noun = type === 'income' ? 'Income' : type === 'transfer' ? 'Transfer' : type === 'adjust' ? 'Adjustment' : 'Expense';
+    review.done(editing ? `${noun} saved` : `${noun} added`, shape, changes, undo);
+    if (again) reset();
+    else onClose();
   };
 
   const del = async () => {
-    if (!tx) return;
-    if (!(await confirm('This transaction will be deleted.', 'Delete Transaction'))) return;
+    if (!tx || !data) return;
+    if ((await review.ask({ data, before: tx })) !== 'confirm') return;
+    const changes = txPreview(data.accounts, data.transactions, tx, undefined).changes;
+    let undo;
     try {
-      await deleteTransactions([tx.id]);
+      ({ undo } = await recordChanges(() => deleteTransactions([tx.id])));
     } catch (e) {
       toast({ message: (e as Error).message, tone: 'error' });
       return;
     }
     onClose();
-    toast({ message: 'Transaction deleted', action: { label: 'Undo', onPress: () => void restore('transactions', [tx.id]) } });
+    review.done('Deleted', tx, changes, undo);
   };
 
   const onKey = (k: KeyValue) => setExpr((e) => applyKey(e, k));
