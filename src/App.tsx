@@ -32,6 +32,7 @@ import { DreamDetailSheet, DreamMoneySheet, DreamSheet } from './sheets/DreamShe
 import { getMeta, migrateCategories } from './db/repo';
 import { migrateCashPlaces } from './db/outings';
 import { seedPurposes } from './db/purposes';
+import { ConfirmationsSheet } from './sheets/ConfirmationsSheet';
 import { PickPurposeSheet, PurposeSheet, PurposesSheet } from './sheets/PurposeSheets';
 import { EndOutingSheet, GoOutSheet, OutingDetailSheet, OutingsSheet } from './sheets/OutingSheets';
 import { db } from './db/db';
@@ -177,6 +178,8 @@ function SheetFor({ entry, z }: { entry: SheetEntry; z: number }) {
       return <DreamMoneySheet open={open} onClose={close} z={z} dreamId={req.dreamId} mode={req.mode} />;
     case 'categories':
       return <CategoriesSheet open={open} onClose={close} z={z} />;
+    case 'confirmations':
+      return <ConfirmationsSheet open={open} onClose={close} z={z} />;
     case 'purposes':
       return <PurposesSheet open={open} onClose={close} z={z} />;
     case 'purpose':
