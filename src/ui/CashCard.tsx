@@ -5,6 +5,8 @@ import { Button } from './Button';
 import { useApp } from '../lib/app';
 import type { Data } from '../db/hooks';
 import { activeOuting, cashPlaces, formatTimer, isStale, outingSummary } from '../domain/outings';
+import { purposeOf } from '../domain/purposes';
+import { IconTile } from './Icon';
 
 /** Wall-clock time that ticks every 30 s and when the app comes back to the front. */
 export function useNow(every = 30_000): number {
@@ -54,6 +56,7 @@ export function CashCard({ data, balances }: { data: Data; balances: Map<string,
   const places = cashPlaces(data.accounts);
   const o = activeOuting(data.outings);
   const summary = useMemo(() => (o ? outingSummary(o, data.transactions, now) : null), [o, data.transactions, now]);
+  const purpose = useMemo(() => (o ? purposeOf(o, new Map(data.outing_purposes.map((p) => [p.id, p]))) : null), [o, data.outing_purposes]);
   if (!places.home || !places.wallet) return null;
   const home = balances.get(places.home.id) ?? 0;
   const wallet = balances.get(places.wallet.id) ?? 0;
@@ -71,7 +74,23 @@ export function CashCard({ data, balances }: { data: Data; balances: Map<string,
             {formatTimer(summary.durationMs)}
           </span>
         </div>
-        {o.note && <div className="mt-0.5 truncate text-footnote text-label-2">{o.note}</div>}
+        <button
+          type="button"
+          onClick={() => openSheet({ kind: 'pickPurpose', outingId: o.id })}
+          className="mt-1 flex min-h-[32px] max-w-full items-center gap-1.5 text-subhead font-medium"
+          aria-label={purpose ? `Purpose: ${purpose.name}. Change` : 'Add a purpose'}
+          data-testid="outside-purpose"
+        >
+          {purpose ? (
+            <>
+              <IconTile name={purpose.icon} color={purpose.color} size={22} />
+              <span className="truncate">{purpose.name}</span>
+            </>
+          ) : (
+            <span className="text-accent">Add a purpose</span>
+          )}
+          {o.note && <span className="truncate font-normal text-label-2">· {o.note}</span>}
+        </button>
         <div className="mt-3 grid grid-cols-3 gap-2">
           <Tile label="Carried" value={summary.carried + summary.walletStart} />
           <Tile label="Spent" value={summary.spent} testid="outside-spent" />
