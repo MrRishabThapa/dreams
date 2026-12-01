@@ -32,6 +32,19 @@ export function appVersionName(pkgVersion: string = __APP_VERSION__): string {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: '1.3.1',
+    date: '2026-12-01',
+    groups: {
+      new: [
+        { keyword: 'Outing purposes', text: 'when you tap Going out, pick why: School, Gym, Shopping, Work, Friends, Family, Food, Errand, Travel or Other. Your last one is already picked. It shows on the Outside card, in the outing summary and in history, and you can change it any time. “Where to?” is still there for a note.' },
+        { keyword: 'Custom purposes', text: 'tap New purpose to add your own with a name, icon and colour. Rename, reorder or archive them in Settings → Outing purposes; old outings keep their label.' },
+        { keyword: 'Purpose insights', text: 'Outings history filters by purpose and shows what each one costs: spent, average per trip, number of trips and untracked cash. The monthly audit breaks Going out down the same way (School Rs X · 12 trips).' },
+        { keyword: 'Confirm before saving', text: 'expenses, income, transfers, balance corrections, debts, outings, eSewa imports and deletes now show a review first: the amount, each balance before and after, and a warning when an amount is unusually big or would take an account below zero. Confirm, Edit or Cancel. Choose which ones ask in Settings → Confirmations.' },
+        { keyword: 'Undo', text: 'after saving, a receipt shows the new balance with Undo for 10 seconds. Undo puts everything back exactly, and it syncs.' },
+      ],
+    },
+  },
+  {
     version: '1.3.0',
     nickname: 'Outgoing update',
     date: '2026-11-29',
