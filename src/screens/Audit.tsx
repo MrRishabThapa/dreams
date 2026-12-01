@@ -64,7 +64,7 @@ export function AuditScreen() {
   const live = useMemo(
     () =>
       data && !closed
-        ? buildAuditSnapshot({ ledger: data, categories: data.categories, dreamEntries: data.dream_entries, month, savingsTarget: settings?.monthly_savings_target_minor ?? null, symbol, outings: data.outings })
+        ? buildAuditSnapshot({ ledger: data, categories: data.categories, dreamEntries: data.dream_entries, month, savingsTarget: settings?.monthly_savings_target_minor ?? null, symbol, outings: data.outings, purposes: data.outing_purposes })
         : null,
     [data, closed, month, settings?.monthly_savings_target_minor, symbol],
   );

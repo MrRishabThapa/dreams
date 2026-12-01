@@ -1,5 +1,5 @@
-import type { Account, Minor, Month, Outing, Transaction } from './types';
-import { toISODate } from './dates';
+import type { Account, Minor, Month, Outing, OutingPurpose, Transaction } from './types';
+import { outingsOfMonth, purposeTotals } from './purposes';
 
 /**
  * "Going out" sessions (v1.3.0). Cash lives in two cash accounts: Home and Wallet.
@@ -151,19 +151,24 @@ export interface OutingMonth {
   received: Minor;
   /** Σ unaccounted (positive = missing) */
   unaccounted: Minor;
+  /** per purpose (v1.3.1); sums to `spent` and `count` */
+  byPurpose?: { name: string; count: number; spent: Minor }[];
 }
 
 /** Sessions started in month `m` (by local date). These are already normal expenses: display only. */
-export function outingsInMonth(outings: Outing[], txs: Transaction[], m: Month): OutingMonth {
+export function outingsInMonth(outings: Outing[], txs: Transaction[], m: Month, purposes: OutingPurpose[] = []): OutingMonth {
   const out: OutingMonth = { count: 0, spent: 0, received: 0, unaccounted: 0 };
-  for (const o of outings) {
-    if (o.deleted_at || o.status === 'discarded') continue;
-    if (toISODate(new Date(o.started_at)).slice(0, 7) !== m) continue;
+  const list = outingsOfMonth(outings, m);
+  for (const o of list) {
     const s = outingSummary(o, txs);
     out.count++;
     out.spent += s.spent;
     out.received += s.received;
     out.unaccounted += s.unaccounted;
+  }
+  if (list.some((o) => o.purpose_id || o.purpose_name)) {
+    const byId = new Map(purposes.map((p) => [p.id, p]));
+    out.byPurpose = purposeTotals(list, txs, byId).map((t) => ({ name: t.name, count: t.trips, spent: t.spent }));
   }
   return out;
 }

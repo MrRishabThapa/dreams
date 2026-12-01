@@ -1,4 +1,4 @@
-import type { Audit, Category, DreamEntry, ISODate, Ledger, Minor, Month, Outing } from './types';
+import type { Audit, Category, DreamEntry, ISODate, Ledger, Minor, Month, Outing, OutingPurpose } from './types';
 import { monthStats, netWorthParts, inMonth, type MonthStats } from './ledger';
 import { addMonths, monthEnd, monthName, monthOf, parseISODate } from './dates';
 import { debtRemaining } from './ledger';
@@ -39,13 +39,15 @@ export interface AuditInput {
   savingsTarget: Minor | null;
   symbol: string;
   outings?: Outing[];
+  /** for the per-purpose breakdown of the Going out card (v1.3.1) */
+  purposes?: OutingPurpose[];
 }
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 export function buildAuditSnapshot(input: AuditInput): AuditSnapshot {
   const { ledger, categories, dreamEntries, month, savingsTarget, symbol } = input;
-  const outings = outingsInMonth(input.outings ?? [], ledger.transactions, month);
+  const outings = outingsInMonth(input.outings ?? [], ledger.transactions, month, input.purposes);
   const m = (v: Minor, signed = false) => formatMoney(v, { symbol, signed });
   const { byCategory, ...stats } = monthStats(ledger, month);
   const prevMonth = addMonths(month, -1);
@@ -233,6 +235,7 @@ export function auditText(s: AuditSnapshot, symbol: string, reflection = '', clo
     lines.push('Going out', `  Spent outside ${m(o.spent)} across ${o.count} outing${o.count === 1 ? '' : 's'}`);
     if (o.received) lines.push(`  Received ${m(o.received)}`);
     if (o.unaccounted) lines.push(`  ${o.unaccounted > 0 ? 'Untracked' : 'Extra found'} ${m(Math.abs(o.unaccounted))}`);
+    for (const p of o.byPurpose ?? []) lines.push(`  ${p.name} ${m(p.spent)} · ${p.count} trip${p.count === 1 ? '' : 's'}`);
     lines.push('');
   }
   lines.push('Debts', `  Borrowed ${m(st.borrowed)} · Lent ${m(st.lent)} · Repaid ${m(st.repaid)} · Collected ${m(st.collected)}`, `  Outstanding: I owe ${m(s.debtsOutstanding.iOwe)}, owed to me ${m(s.debtsOutstanding.owedToMe)}`, '');
