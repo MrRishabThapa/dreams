@@ -359,6 +359,13 @@ function Report({ snap, closed, closedAt, isCurrent, onCategory, footer }: { sna
           <Line label={`Spent outside · ${snap.outings.count} outing${snap.outings.count === 1 ? '' : 's'}`} value={snap.outings.spent} signed={false} />
           {snap.outings.received !== 0 && <Line label="Received while out" value={snap.outings.received} signed={false} />}
           {snap.outings.unaccounted !== 0 && <Line label={snap.outings.unaccounted > 0 ? 'Untracked cash' : 'Extra cash found'} value={Math.abs(snap.outings.unaccounted)} signed={false} />}
+          {snap.outings.byPurpose && snap.outings.byPurpose.length > 0 && (
+            <div className="mt-1 border-t border-separator pt-1" data-testid="audit-purposes" aria-label="By purpose">
+              {snap.outings.byPurpose.map((p) => (
+                <Line key={p.name} muted label={`${p.name} · ${p.count} trip${p.count === 1 ? '' : 's'}`} value={p.spent} signed={false} />
+              ))}
+            </div>
+          )}
           <p className="pt-1 text-footnote text-label-2">Already part of the spending above, not added again.</p>
         </Card>
       )}
