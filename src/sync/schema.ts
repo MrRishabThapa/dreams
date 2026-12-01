@@ -2,6 +2,7 @@ import type { SyncedTable } from '../db/db';
 // the migration files are the single source of the SQL (bundled as text)
 import displayNameSQL from '../../supabase/migrations/20261126_user_settings_display_name.sql?raw';
 import outingsSQL from '../../supabase/migrations/20261129_outings.sql?raw';
+import purposesSQL from '../../supabase/migrations/20261201_outing_purposes.sql?raw';
 
 /**
  * Columns and tables added after the first release. The server must have them before a client
@@ -14,10 +15,13 @@ export const NEWER_COLUMNS: { table: SyncedTable; column: string; since: string 
   { table: 'accounts', column: 'cash_role', since: '1.3.0' },
   { table: 'transactions', column: 'outing_id', since: '1.3.0' },
   { table: 'outings', column: 'id', since: '1.3.0' },
+  { table: 'outings', column: 'purpose_id', since: '1.3.1' },
+  { table: 'outings', column: 'purpose_name', since: '1.3.1' },
+  { table: 'outing_purposes', column: 'id', since: '1.3.1' },
 ];
 
 /** Every schema change, in order (each file is idempotent and ends with the PostgREST reload). */
-export const SCHEMA_CHANGES = [displayNameSQL, outingsSQL];
+export const SCHEMA_CHANGES = [displayNameSQL, outingsSQL, purposesSQL];
 
 const statements = (sql: string) =>
   sql
