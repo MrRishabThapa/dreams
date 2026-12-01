@@ -5,8 +5,9 @@ import { pendingCount, pullTable, pushTable, syncAll, toLocal, PUSH_BATCH } from
 import { classify, SyncError } from './errors';
 import { supabaseRemote, type Remote, type RemoteRow, type Cursor } from './remote';
 import type { Category, Transaction } from '../domain/types';
-import { DEFAULT_CATEGORIES } from '../lib/catalog';
+import { DEFAULT_CATEGORIES, DEFAULT_PURPOSES } from '../lib/catalog';
 import { endOuting, migrateCashPlaces, startOuting } from '../db/outings';
+import { seedPurposes, updatePurpose } from '../db/purposes';
 import { activeOuting } from '../domain/outings';
 
 /* ---------- a fake Supabase that behaves like schema.sql ---------- */
@@ -301,6 +302,45 @@ describe('sync errors are human-readable', () => {
     await useDevice('A');
     expect((await syncAll(server)).error).toBeNull();
     expect((await db.outings.get(o.id))!.status).toBe('closed');
+  });
+
+  it('a v1.3.0 server (no outing_purposes table, no outings.purpose_*): only those wait; after the SQL purposes reach device B, no duplicates', async () => {
+    await setupA();
+    await migrateCashPlaces();
+    await seedPurposes();
+    const school = (await db.outing_purposes.toArray()).find((p) => p.name === 'School')!;
+    const o = await startOuting(30_000, '', school.id);
+    await saveTransaction({ type: 'income', amount_minor: 500, account_id: (await db.accounts.toArray())[0].id, occurred_on: '2026-12-01' });
+    server.missingTables.add('outing_purposes');
+    server.missing.outings = ['purpose_id', 'purpose_name'];
+
+    const r = await syncAll(server);
+    expect(r.error?.kind).toBe('schema');
+    // everything else went up
+    expect(server.t('transactions').size).toBeGreaterThan(0);
+    expect(server.t('accounts').size).toBe(2);
+    expect((await db.outings.get(o.id))!.dirty).toBe(1);
+    expect((await db.outing_purposes.toArray()).every((p) => p.dirty === 1)).toBe(true);
+
+    server.missingTables.clear();
+    server.missing = {};
+    expect((await syncAll(server)).error).toBeNull();
+    expect(await pendingCount()).toBe(0);
+    expect(server.t('outing_purposes').size).toBe(DEFAULT_PURPOSES.length);
+
+    // device B seeds the same defaults offline first: same ids, so nothing doubles
+    await useDevice('B');
+    await seedPurposes();
+    expect((await syncAll(server)).error).toBeNull();
+    expect(await db.outing_purposes.count()).toBe(DEFAULT_PURPOSES.length);
+    expect(server.t('outing_purposes').size).toBe(DEFAULT_PURPOSES.length);
+    expect((await db.outings.get(o.id))!).toMatchObject({ purpose_id: school.id, purpose_name: 'School' });
+    // B renames it; A gets the new name and keeps the outing linked
+    await updatePurpose(school.id, { name: 'College', icon: 'school', color: school.color });
+    expect((await syncAll(server)).error).toBeNull();
+    await useDevice('A');
+    expect((await syncAll(server)).error).toBeNull();
+    expect((await db.outing_purposes.get(school.id))!.name).toBe('College');
   });
 
   it('other errors still stop the sync without losing anything', async () => {
