@@ -27,3 +27,14 @@
 
 If `package.json` and the newest patch-notes entry disagree, both `npm test` (`src/data/patchNotes.test.ts`)
 and `npm run build` fail, so a release can't ship without its notes.
+
+## A new screen that changes money (v1.3.1)
+
+- Ask first, write second: build the review with `useReview().review({ kind, title, amount, lines, warnings })`
+  (or `useTxReview().ask` for one transaction) and write only when it answers `'confirm'`. `'edit'` returns to the
+  form as it is; `'cancel'` closes it. Show balances with `txPreview` / `rebalancePlan`, the same math the write uses.
+- Wrap the write in `recordChanges(() => …)` and pass the token to `receipt({ …, undo })`. Undo then restores every
+  row the write touched and marks them for sync; nothing else is needed.
+- A new kind of change gets an entry in `CONFIRM_KINDS` (and `GUARDED` if turning it off should warn).
+- In e2e, flows that aren't about confirmations call `autoConfirm(page)` in `beforeEach`; `e2e/confirm.spec.ts`
+  answers reviews by hand.
