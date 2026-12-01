@@ -65,6 +65,10 @@ Screenshots are from the iPhone X layout (375×812) with made-up demo data.
 - Cash lives in two places, **Cash at home** and **Cash in wallet**, shown side by side on Home.
 - Tap **Going out**, say how much you're taking (it moves home → wallet, not income or spending), log what you spend while out, and tap **I'm home**: Dreams asks what's left, logs any missing cash as **Untracked cash** (or an adjustment), and brings the rest home. You can keep some in the wallet for next time.
 - **Money → Cash → Outings** lists every outing with what you carried, spent and brought back; the monthly audit shows "Spent outside".
+- (v1.3.1) Pick **why** you're going out (School, Gym, Friends… or your own), see what each purpose costs in Outings and in the monthly audit.
+
+**Confirm before saving** (v1.3.1)
+- Every money change shows a review first: the amount, each balance before and after, and a warning for unusually big amounts or a balance going below zero. Confirm, Edit or Cancel; then a receipt with **Undo** for 10 seconds. Choose which ones ask in Settings → Confirmations.
 
 **Money**
 - Accounts of five kinds: cash, bank, e-wallet, savings, investment. Correct a balance or update an investment's value without faking income or spending.
@@ -232,15 +236,15 @@ On **Arch Linux**, run `scripts/setup-webkit-arch.sh` once so Playwright's WebKi
 
 ## Testing
 
-- **182 unit tests** (Vitest): money and date rules, balances, debts, dreams, the audit, backup/restore,
+- **210 unit tests** (Vitest): money and date rules, balances, debts, dreams, the audit, backup/restore,
   app lock and Face ID (mocked authenticator), the statement importer (mapping, debit/credit sign,
-  paisa rounding, dedupe, category rules), default-category migration (idempotent, two devices, renames kept), patch notes vs package.json, the profit series (gaps, exclusions, zero-crossing split, agrees with the audit every month of the demo year), greeting by hour, wallet reconcile and audit math, going-out sessions (start/end exact, less, more, keep, discard, one active, wallet delete guard, cash-places migration, audit identity), sync against a fake server that behaves like the real schema (two devices, stale edits,
+  paisa rounding, dedupe, category rules), default-category migration (idempotent, two devices, renames kept), patch notes vs package.json, the profit series (gaps, exclusions, zero-crossing split, agrees with the audit every month of the demo year), greeting by hour, wallet reconcile and audit math, going-out sessions (start/end exact, less, more, keep, discard, one active, wallet delete guard, cash-places migration, audit identity), outing purposes (idempotent seed, archive/rename, per-purpose totals, audit breakdown), confirmations (preview equals what's written, nothing written before Confirm, undo reverses exactly and syncs), sync against a fake server that behaves like the real schema (two devices, stale edits,
   a failed batch, deletes), a real build with environment variables, and a performance budget.
   A property test checks the net-worth reconciliation on 300 random ledgers. A full demo year must
   reconcile in every month, and closing then reopening each month must match its snapshot.
-- **32 end-to-end flows** (Playwright WebKit, iPhone X): onboarding, 3-tap add, 20 transactions
+- **35 end-to-end flows** (Playwright WebKit, iPhone X): onboarding, 3-tap add, 20 transactions
   **offline**, debts, dreams, month close, backup → erase → restore, app lock, Face ID and
-  Forgot PIN, eSewa reconcile and CSV / paste import, the category editor, the category picker (More, search, New), Patch notes, the greeting and name prompt, the profit graph (profit, loss, empty, scrubbing), going out (take, spend, home with less, history, audit, discard),
+  Forgot PIN, eSewa reconcile and CSV / paste import, the category editor, the category picker (More, search, New), Patch notes, the greeting and name prompt, the profit graph (profit, loss, empty, scrubbing), going out (take, spend, home with less, history, audit, discard), a School outing with confirmations, rebalance cancel / confirm / undo, the big-amount warning and Settings → Confirmations,
   the offline → online sync banner (mocked Supabase), and a two-theme reduced-motion tour that
   fails on any console error.
 
