@@ -30,6 +30,7 @@ import { DebtDetailSheet, DebtSheet, PaymentSheet } from './sheets/DebtSheets';
 import { DreamDetailSheet, DreamMoneySheet, DreamSheet } from './sheets/DreamSheets';
 import { getMeta, migrateCategories } from './db/repo';
 import { migrateCashPlaces } from './db/outings';
+import { seedPurposes } from './db/purposes';
 import { EndOutingSheet, GoOutSheet, OutingDetailSheet, OutingsSheet } from './sheets/OutingSheets';
 import { db } from './db/db';
 
@@ -93,6 +94,8 @@ function Shell() {
     void migrateCategories()
       .catch(() => undefined)
       .then(() => migrateCashPlaces().catch(() => undefined))
+      // default outing purposes (stable ids too)
+      .then(() => seedPurposes().catch(() => undefined))
       .then(() => initSync());
   }, []);
 
