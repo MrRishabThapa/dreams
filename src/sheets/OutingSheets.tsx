@@ -18,6 +18,9 @@ import { lastPurposeId } from '../db/purposes';
 import { filterByPurpose, livePurposes, purposeOf, purposeTotals, type PurposeLabel } from '../domain/purposes';
 import { Icon, IconTile } from '../ui/Icon';
 import { PurposeBadge, PurposeChips } from './PurposeSheets';
+import { useReview } from '../ui/Review';
+import { BalanceMove } from '../ui/moneyReview';
+import { recordChanges } from '../db/undo';
 import { activeOuting, cashPlaces, checkStart, endPlan, formatDuration, outingHistory, outingSummary, outingTxs } from '../domain/outings';
 import { evalExpression, formatMoney, parseMoney } from '../domain/money';
 import { dayLabel, toISODate } from '../domain/dates';
@@ -45,6 +48,7 @@ export function GoOutSheet({ open, onClose, z }: { open: boolean; onClose: () =>
   const data = useData();
   const bal = useBalances(data);
   const toast = useToast();
+  const { review, receipt } = useReview();
   const { symbol } = useApp();
   const last = useLiveQuery(() => lastCarried(), []);
   const lastPurpose = useLiveQuery(() => lastPurposeId(), []);
@@ -69,11 +73,30 @@ export function GoOutSheet({ open, onClose, z }: { open: boolean; onClose: () =>
   const chips = [...new Set([...(last && !QUICK.includes(last) ? [last] : []), ...QUICK])].filter((v) => v <= Math.max(homeBal, 0));
 
   const go = async () => {
-    if (amount === null || !check?.ok || busy) return;
+    if (amount === null || !check?.ok || busy || !places.home || !places.wallet) return;
+    const answer = await review({
+      kind: 'outing',
+      title: purpose ? `Going out for ${purpose.name}?` : 'Going out?',
+      amount: { value: amount, caption: amount > 0 ? 'Taking from home' : 'Nothing taken from home' },
+      lines: [
+        ...(purpose ? [{ label: 'Purpose', value: <PurposeBadge p={{ key: purpose.id, name: purpose.name, icon: purpose.icon, color: purpose.color }} size={18} /> }] : []),
+        { label: places.home.name, value: <BalanceMove c={{ before: homeBal, after: homeBal - amount }} /> },
+        { label: places.wallet.name, value: <BalanceMove c={{ before: walletBal, after: walletBal + amount }} /> },
+        ...(note.trim() ? [{ label: 'Where to', value: note.trim() }] : []),
+      ],
+    });
+    if (answer === 'edit') return;
+    if (answer === 'cancel') return onClose();
     setBusy(true);
     try {
-      await startOuting(amount, note, purposeId);
-      toast({ message: amount > 0 ? `Took ${formatMoney(amount, { symbol })}${purpose ? ` for ${purpose.name}` : ''} · have a good time` : 'Outing started' });
+      const { undo } = await recordChanges(() => startOuting(amount, note, purposeId));
+      receipt({
+        title: purpose ? `Out for ${purpose.name} · have a good time` : 'Outing started · have a good time',
+        amount: { value: amount },
+        lines: [{ label: 'On you', value: <Money value={walletBal + amount} /> }],
+        undo,
+        undoneMessage: 'Outing undone',
+      });
       onClose();
     } catch (e) {
       toast({ message: (e as Error).message, tone: 'error' });
@@ -155,6 +178,7 @@ export function EndOutingSheet({ open, onClose, id, z }: { open: boolean; onClos
   const data = useData();
   const bal = useBalances(data);
   const toast = useToast();
+  const { review, receipt } = useReview();
   const confirm = useConfirm();
   const { symbol, openSheet } = useApp();
   const o = data?.outings.find((x) => x.id === id);
@@ -183,12 +207,36 @@ export function EndOutingSheet({ open, onClose, id, z }: { open: boolean; onClos
 
   const done = async () => {
     if (invalid || busy) return;
+    const diffAs = plan.diff === 0 ? undefined : as === 'adjust' ? 'adjust' : missing ? 'expense' : 'income';
+    const home = data?.accounts.find((a) => a.id === o.home_account_id);
+    const homeBal = bal.get(o.home_account_id) ?? 0;
+    const catName = cat ? (missing ? expenseCats : incomeCats).find((c) => c.id === cat)?.name : missing ? UNTRACKED : 'Other';
+    const answer = await review({
+      kind: 'outing',
+      title: 'Home now?',
+      amount: { value: plan.returned, caption: 'Going back home' },
+      lines: [
+        { label: 'Should be in wallet', value: <Money value={expected} /> },
+        { label: 'You counted', value: <Money value={countedV ?? expected} /> },
+        ...(plan.diff !== 0
+          ? [{
+              label: missing ? 'Unaccounted' : 'Extra',
+              value: <span><Money value={Math.abs(plan.diff)} className="text-warn" /> · {diffAs === 'adjust' ? 'adjustment' : `${missing ? 'expense' : 'income'} (${catName})`}</span>,
+            }]
+          : []),
+        ...(plan.kept ? [{ label: 'Stays in wallet', value: <Money value={plan.kept} /> }] : []),
+        { label: home?.name ?? 'Home', value: <BalanceMove c={{ before: homeBal, after: homeBal + plan.returned }} /> },
+      ],
+      warnings: missing && plan.diff > 0 ? [`${formatMoney(plan.diff, { symbol })} isn’t accounted for. It will be ${diffAs === 'adjust' ? 'recorded as an adjustment' : 'logged as spending'}.`] : [],
+    });
+    if (answer === 'edit') return;
+    if (answer === 'cancel') return onClose();
     setBusy(true);
     try {
-      const diffAs = plan.diff === 0 ? undefined : as === 'adjust' ? 'adjust' : missing ? 'expense' : 'income';
-      await endOuting(o.id, { counted: countedV, keep: keepV, diffAs, categoryId: cat || null });
+      const { undo } = await recordChanges(() => endOuting(o.id, { counted: countedV, keep: keepV, diffAs, categoryId: cat || null }));
       onClose();
       openSheet({ kind: 'outing', id: o.id, justEnded: true });
+      receipt({ title: 'Welcome home', amount: { value: plan.returned }, lines: [{ label: home?.name ?? 'Home', value: <Money value={homeBal + plan.returned} /> }], undo, undoneMessage: 'You’re out again' });
     } catch (e) {
       toast({ message: (e as Error).message, tone: 'error' });
     } finally {
