@@ -20,6 +20,11 @@ import { getConfirmed, reconcile } from '../db/imports';
 import { confirmNudge, lastConfirmed, walletMonth } from '../domain/wallet';
 import { WalletCard } from '../ui/WalletCard';
 import type { Account, AccountKind } from '../domain/types';
+import { useReview } from '../ui/Review';
+import { BalanceMove } from '../ui/moneyReview';
+import { recordChanges } from '../db/undo';
+import { largeAmount, rebalancePlan, RECORDED_AS } from '../domain/confirm';
+import { netWorth } from '../domain/ledger';
 
 /* ---------------- pick account ---------------- */
 
@@ -130,6 +135,7 @@ export function CorrectSheet({ open, onClose, account, z }: { open: boolean; onC
   const data = useData();
   const bal = useBalances(data);
   const toast = useToast();
+  const { review, receipt, prefs } = useReview();
   const { symbol } = useApp();
   const current = bal.get(account.id) ?? 0;
   const [val, setVal] = useState('');
@@ -141,14 +147,41 @@ export function CorrectSheet({ open, onClose, account, z }: { open: boolean; onC
   const diff = target === null ? 0 : target - current;
 
   const save = async () => {
-    if (target === null) return;
-    if (wallet) {
-      const r = await reconcile(account.id, current, target, today(), note.trim() || 'Balance checked');
-      toast({ message: r.tx ? `Balance updated (${formatMoney(diff, { symbol, signed: true })})` : 'Balance confirmed' });
+    if (target === null || !data) return;
+    const plan = rebalancePlan(current, target, account.kind);
+    if (plan.diff !== 0) {
+      // the review shows exactly what's written: one adjustment for the difference
+      const nw = netWorth(data);
+      const warnings = target < 0 && account.kind !== 'investment' ? [`This sets ${account.name} below zero.`] : [];
+      const big = largeAmount(plan.diff, [], prefs, (v) => formatMoney(v, { symbol }));
+      if (big) warnings.unshift(big);
+      const answer = await review({
+        kind: 'rebalance',
+        title: inv ? `Update ${account.name}’s value?` : `Rebalance ${account.name}?`,
+        amount: { value: plan.diff, signed: true, tone: 'auto', caption: 'Difference' },
+        lines: [
+          { label: account.name, value: <BalanceMove c={{ before: current, after: target }} /> },
+          { label: 'Recorded as', value: RECORDED_AS[plan.recordedAs] },
+          { label: 'Net worth', value: <BalanceMove c={{ before: nw, after: nw + plan.netWorthDelta }} /> },
+        ],
+        warnings,
+      });
+      if (answer === 'edit') return;
+      if (answer === 'cancel') return onClose();
+    }
+    const { result, undo } = await recordChanges(() =>
+      wallet ? reconcile(account.id, current, target, today(), note.trim() || 'Balance checked').then((r) => r.tx) : correctBalance(account.id, current, target, today(), note),
+    );
+    if (!result) {
+      toast({ message: wallet ? 'Balance confirmed' : 'No change' });
       return onClose();
     }
-    const t = await correctBalance(account.id, current, target, today(), note);
-    toast({ message: t ? `${inv ? 'Value updated' : 'Balance corrected'} (${formatMoney(diff, { symbol, signed: true })})` : 'No change' });
+    receipt({
+      title: inv ? 'Value updated' : wallet ? 'Balance updated' : 'Balance corrected',
+      amount: { value: plan.diff, signed: true },
+      lines: [{ label: account.name, value: <Money value={target} /> }, { label: 'Recorded as', value: RECORDED_AS[plan.recordedAs] }],
+      undo,
+    });
     onClose();
   };
 
