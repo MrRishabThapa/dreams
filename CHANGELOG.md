@@ -1,5 +1,42 @@
 # Changelog
 
+## v1.3.1 (2026-12-01)
+
+**Outing purposes**
+- **Going out** has a row of purpose chips (icon + colour, scrolls sideways): School, Gym, Shopping, Work, Friends,
+  Family, Food, Errand, Travel, Other. The last one used is preselected. "Where to?" stays as a small optional note.
+- **New purpose** (name, Lucide icon, colour) from the picker; **Settings → Outing purposes** to rename, recolour,
+  reorder and archive. Archived purposes leave the picker; old outings keep their label.
+- Defaults are seeded once per install with stable ids (`stableId('dreams:purpose:<name>')`) and an old timestamp,
+  so two devices never make duplicates and his edits always win. Seeding never touches a row that exists (even
+  renamed, archived or deleted) or a purpose with the same name or an alias.
+- Each outing stores `purpose_id` and `purpose_name` (denormalised). It can be changed while out (tap it on the
+  Outside card) or later (outing summary). Shown on the Outside card, history rows, Outside now and Welcome Home.
+- **Insights**: Outings history has a purpose filter and per-purpose totals (spent, average per trip, trips,
+  untracked); the monthly audit's Going out card lists each purpose ("School Rs X · 12 trips"), also in the text
+  export. Display only: it sums to the Going out total and is never added again.
+
+**Confirm before saving**
+- A review sheet before **expenses, income, transfers** (new and edits), **rebalance** (Correct balance, Update
+  value, eSewa Update balance), **debts** (new, edit, payment), **outings** (start and end), **eSewa imports** and
+  **deleting a transaction** (edit sheet, swipe, debt payment). It shows the amount, category, each account's
+  balance before → after, date, outing purpose and note; rebalance adds the difference, how it's recorded and net
+  worth before → after; imports show count, money in / out and duplicates skipped.
+- **Confirm**, **Edit** (back to the form, everything kept) or **Cancel** (nothing written). Nothing is written
+  before Confirm. The keyboard is put away so a normal expense fits on an iPhone X without scrolling.
+- A stronger warning when an amount is above a limit (default Rs 50,000) or about 10× his median entry, or when it
+  would take an account below zero.
+- After saving, a **receipt** (check mark, amount, new balance) with **Undo** for 10 s. Undo restores every row the
+  save created or changed exactly (newer timestamp, marked for sync), so it syncs too.
+- **Settings → Confirmations**: a toggle per type (all on by default); turning off rebalance, deletes or imports asks
+  first. The big-amount limit is editable. Kept on the device, not synced.
+- Hide balances blurs the numbers in the review and receipt, with **Show amounts**. The review sits under the lock
+  screen, so nothing shows while locked.
+- An email confirmation isn't possible: Dreams is offline-first with no mail server, so it's in-app only.
+
+**Also**
+- Patch notes can give a release a nickname: v1.3.0 is the **Outgoing update**.
+
 ## v1.3.0 (2026-11-29)
 
 **Going out sessions**
