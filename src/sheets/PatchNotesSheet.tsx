@@ -41,6 +41,7 @@ export function PatchNotesSheet({ open, onClose, z }: { open: boolean; onClose: 
             )}
             <time dateTime={n.date} className="ml-auto shrink-0 text-footnote text-label-2">{releaseDate(n.date)}</time>
           </header>
+          {n.nickname && <p className="mt-0.5 text-subhead font-medium text-accent" data-testid="patch-nickname">{n.nickname}</p>}
           <div className="my-3 h-px bg-separator" aria-hidden />
           {GROUPS.filter((g) => n.groups[g.key]?.length).map((g, gi) => (
             <section key={g.key} className={gi ? 'mt-4' : ''} aria-label={`${g.label} in v${versionName(n)}`}>

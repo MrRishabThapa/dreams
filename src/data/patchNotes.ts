@@ -14,6 +14,8 @@ export interface PatchNote {
   version: string;
   /** what people see when it differs from the semver, e.g. "1.2.2.1" for 1.2.3 */
   label?: string;
+  /** a friendly name for the release, shown next to the version, e.g. "Outgoing update" */
+  nickname?: string;
   /** release day, YYYY-MM-DD */
   date: string;
   groups: { new?: PatchItem[]; improved?: PatchItem[]; fixed?: PatchItem[] };
@@ -31,6 +33,7 @@ export function appVersionName(pkgVersion: string = __APP_VERSION__): string {
 export const PATCH_NOTES: PatchNote[] = [
   {
     version: '1.3.0',
+    nickname: 'Outgoing update',
     date: '2026-11-29',
     groups: {
       new: [

@@ -36,6 +36,16 @@ describe('patch notes', () => {
     expect(appVersionName('9.9.9')).toBe('9.9.9');
   });
 
+  it('nicknames are short and unique; v1.3.0 is the Outgoing update', () => {
+    const nick = PATCH_NOTES.filter((n) => n.nickname).map((n) => n.nickname!);
+    for (const k of nick) {
+      expect(k.trim().length).toBeGreaterThan(0);
+      expect(k.length).toBeLessThanOrEqual(32);
+    }
+    expect(new Set(nick).size).toBe(nick.length);
+    expect(PATCH_NOTES.find((n) => n.version === '1.3.0')?.nickname).toBe('Outgoing update');
+  });
+
   it('every release says something, and every item has a keyword and text', () => {
     for (const n of PATCH_NOTES) {
       const items = [...(n.groups.new ?? []), ...(n.groups.improved ?? []), ...(n.groups.fixed ?? [])];
