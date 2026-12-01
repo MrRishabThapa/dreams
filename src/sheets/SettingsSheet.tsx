@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Cloud, CloudOff, Download, FileSpreadsheet, Lock, ScrollText, Tags, Upload } from 'lucide-react';
+import { Cloud, CloudOff, Download, FileSpreadsheet, Footprints, Lock, ScrollText, Tags, Upload } from 'lucide-react';
 import { SyncChip } from '../ui/SyncChip';
 import { useSync } from '../sync/useSync';
 import { Sheet } from '../ui/Sheet';
@@ -153,6 +153,7 @@ export function SettingsSheet({ open, onClose, z }: { open: boolean; onClose: ()
 
       <Group className="mt-6">
         <Row icon={ic(<Tags size={20} />)} title="Categories" chevron onPress={() => openSheet({ kind: 'categories' })} />
+        <Row icon={ic(<Footprints size={20} />)} title="Outing purposes" chevron onPress={() => openSheet({ kind: 'purposes' })} />
       </Group>
 
       <Group header="Sync" className="mt-6" footer={sync.signedIn ? undefined : 'Sign in to back up to your Supabase project and keep devices in step.'}>
