@@ -24,6 +24,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const show = useCallback((o: ToastOpts) => {
     window.clearTimeout(timer.current);
+    window.dispatchEvent(new Event('dreams:toast'));
     const id = ++seq.current;
     setItem({ ...o, id });
     timer.current = window.setTimeout(() => setItem((cur) => (cur?.id === id ? null : cur)), o.duration ?? (o.action ? 5000 : 2600));

@@ -92,6 +92,12 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  // a toast (an error, another undo) takes the top of the screen: the receipt steps aside
+  useEffect(() => {
+    const h = () => setRcpt(null);
+    window.addEventListener('dreams:toast', h);
+    return () => window.removeEventListener('dreams:toast', h);
+  }, []);
 
   return (
     <ReviewCtx.Provider value={{ review, receipt, prefs }}>
@@ -99,7 +105,8 @@ export function ReviewProvider({ children }: { children: ReactNode }) {
       {createPortal(
         <>
           <AnimatePresence>{req && <ReviewPanel key="review" spec={req} onAnswer={answer} />}</AnimatePresence>
-          <AnimatePresence>{rcpt && <Receipt key={rcpt.id} spec={rcpt} onClose={() => setRcpt(null)} />}</AnimatePresence>
+          {/* one receipt at a time: a new one replaces the text in place */}
+          <AnimatePresence>{rcpt && <Receipt key="receipt" spec={rcpt} onClose={() => setRcpt(null)} />}</AnimatePresence>
         </>,
         document.body,
       )}
@@ -166,7 +173,7 @@ function ReviewPanel({ spec, onAnswer }: { spec: ReviewSpec; onAnswer: (v: Revie
             <div className="text-footnote font-medium">{spec.warnings.map((w) => <p key={w}>{w}</p>)}</div>
           </div>
         )}
-        <Button block className="mt-3" variant={spec.destructive ? 'destructive' : 'filled'} onClick={() => onAnswer('confirm')} autoFocus>
+        <Button block className="mt-3" variant={spec.destructive ? 'destructive' : 'filled'} onClick={() => onAnswer('confirm')} autoFocus data-testid="review-confirm">
           {spec.confirmLabel ?? 'Confirm'}
         </Button>
         <div className="mt-2 flex gap-2">
@@ -202,52 +209,45 @@ function Receipt({ spec, onClose }: { spec: ReceiptSpec & { id: number }; onClos
       setBusy(false);
     }
   };
+  const first = spec.lines?.[0];
   return (
     <div className="pointer-events-none fixed inset-x-0 top-0 z-[210] flex justify-center px-3" style={{ paddingTop: 'calc(var(--safe-top) + 8px)' }}>
       <motion.div
         role="status"
         aria-live="polite"
-        initial={{ y: -120, opacity: 0 }}
+        initial={{ y: -100, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        exit={{ y: -120, opacity: 0 }}
+        exit={{ y: -100, opacity: 0 }}
         transition={t}
         drag="y"
         dragConstraints={{ top: 0, bottom: 0 }}
         dragElastic={{ top: 0.6, bottom: 0.1 }}
         onDragEnd={(_, i) => i.offset.y < -20 && onClose()}
         data-reveal={r.reveal}
-        className="pointer-events-auto w-full max-w-[420px] rounded-[18px] bg-[var(--toast-bg)] p-3 text-[var(--toast-fg)] shadow-float"
+        className="pointer-events-auto flex w-full max-w-[420px] items-center gap-3 rounded-[18px] bg-[var(--toast-bg)] py-2 pl-3 pr-2 text-[var(--toast-fg)] shadow-float"
         data-testid="receipt"
       >
-        <div className="flex items-center gap-3">
-          <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden className="shrink-0">
-            <circle cx="17" cy="17" r="17" fill="var(--income, #34C759)" />
-            <path d="M10 17.5l4.5 4.5L24 12.5" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="draw-check" />
-          </svg>
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-subhead font-semibold">{spec.title}</div>
-            {spec.amount && <Money value={spec.amount.value} signed={spec.amount.signed} tone={spec.amount.tone ?? 'none'} className="block truncate text-headline" />}
-          </div>
-          {spec.undo && spec.undo.changes.length > 0 && (
-            <button type="button" onClick={undo} disabled={busy} className="min-h-[40px] shrink-0 rounded-full px-3 text-[15px] font-semibold text-accent active:opacity-60">
-              Undo
-            </button>
+        <svg width="30" height="30" viewBox="0 0 34 34" aria-hidden className="shrink-0">
+          <circle cx="17" cy="17" r="17" fill="var(--income, #34C759)" />
+          <path d="M10 17.5l4.5 4.5L24 12.5" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="draw-check" />
+        </svg>
+        {/* tapping the receipt (not Undo) puts it away; Show amounts reveals it under Hide balances */}
+        <button type="button" onClick={r.hide && !r.reveal ? r.toggle : onClose} className="min-w-0 flex-1 text-left" aria-label={`${spec.title}. ${r.hide && !r.reveal ? 'Show amounts' : 'Dismiss'}`} data-testid="receipt-body">
+          <span className="flex items-baseline gap-2">
+            <span className="truncate text-subhead font-semibold">{spec.title}</span>
+            {spec.amount && <Money value={spec.amount.value} signed={spec.amount.signed} tone={spec.amount.tone ?? 'none'} className="shrink-0 text-subhead font-semibold" />}
+          </span>
+          {first && (
+            <span className="flex gap-1.5 text-footnote opacity-70" data-testid="receipt-line">
+              <span className="truncate">{first.label}</span>
+              <span className="shrink-0 font-medium">{first.value}</span>
+            </span>
           )}
-        </div>
-        {spec.lines && spec.lines.length > 0 && (
-          <dl className="mt-2 border-t border-separator pt-1.5">
-            {spec.lines.map((l, i) => (
-              <div key={i} className="flex items-center justify-between gap-3 py-0.5 text-footnote">
-                <dt className="shrink-0 opacity-70">{l.label}</dt>
-                <dd className="min-w-0 truncate text-right font-medium">{l.value}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-        {r.hide && (
-          <div className="flex">
-            <RevealButton {...r} />
-          </div>
+        </button>
+        {spec.undo && spec.undo.changes.length > 0 && (
+          <button type="button" onClick={undo} disabled={busy} className="min-h-[40px] shrink-0 rounded-full px-3 text-[15px] font-semibold text-accent active:opacity-60">
+            Undo
+          </button>
         )}
       </motion.div>
     </div>
