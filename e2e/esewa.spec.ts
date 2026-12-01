@@ -26,6 +26,8 @@ async function importCsv(page: Page) {
 }
 
 test('eSewa: update balance (reconcile), import a CSV statement, re-import is safe, wallet audit', async ({ page }) => {
+  // the sample statement is from November: run the day as late November so "This month" holds it
+  await page.clock.setSystemTime(new Date('2026-11-28T10:00:00'));
   await onboard(page, { balance: '50000' });
   await addAccount(page, 'eSewa', 'E-wallet', '2000');
   const detail = await openWallet(page);
