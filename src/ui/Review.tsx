@@ -211,7 +211,8 @@ function Receipt({ spec, onClose }: { spec: ReceiptSpec & { id: number }; onClos
   };
   const first = spec.lines?.[0];
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-0 z-[210] flex justify-center px-3" style={{ paddingTop: 'calc(var(--safe-top) + 8px)' }}>
+    // side gutters keep the top corners free: Settings on Home, Cancel / Save on sheets stay tappable
+    <div className="pointer-events-none fixed inset-x-0 top-0 z-[210] flex justify-center px-16" style={{ paddingTop: 'calc(var(--safe-top) + 6px)' }}>
       <motion.div
         role="status"
         aria-live="polite"
@@ -224,10 +225,10 @@ function Receipt({ spec, onClose }: { spec: ReceiptSpec & { id: number }; onClos
         dragElastic={{ top: 0.6, bottom: 0.1 }}
         onDragEnd={(_, i) => i.offset.y < -20 && onClose()}
         data-reveal={r.reveal}
-        className="pointer-events-auto flex w-full max-w-[420px] items-center gap-3 rounded-[18px] bg-[var(--toast-bg)] py-2 pl-3 pr-2 text-[var(--toast-fg)] shadow-float"
+        className="pointer-events-auto flex w-full max-w-[420px] items-center gap-2 rounded-[18px] bg-[var(--toast-bg)] py-1.5 pl-2 pr-1 text-[var(--toast-fg)] shadow-float"
         data-testid="receipt"
       >
-        <svg width="30" height="30" viewBox="0 0 34 34" aria-hidden className="shrink-0">
+        <svg width="26" height="26" viewBox="0 0 34 34" aria-hidden className="shrink-0">
           <circle cx="17" cy="17" r="17" fill="var(--income, #34C759)" />
           <path d="M10 17.5l4.5 4.5L24 12.5" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="draw-check" />
         </svg>
@@ -245,7 +246,7 @@ function Receipt({ spec, onClose }: { spec: ReceiptSpec & { id: number }; onClos
           )}
         </button>
         {spec.undo && spec.undo.changes.length > 0 && (
-          <button type="button" onClick={undo} disabled={busy} className="min-h-[40px] shrink-0 rounded-full px-3 text-[15px] font-semibold text-accent active:opacity-60">
+          <button type="button" onClick={undo} disabled={busy} className="min-h-[40px] shrink-0 rounded-full px-2 text-[15px] font-semibold text-accent active:opacity-60">
             Undo
           </button>
         )}
