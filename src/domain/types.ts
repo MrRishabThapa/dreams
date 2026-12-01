@@ -87,7 +87,23 @@ export interface Outing extends Base {
   start_tx_id: string | null;
   end_tx_id: string | null;
   diff_tx_id: string | null;
+  /** the optional free-text "Where to?" */
   note: string;
+  /** why he went out (v1.3.1). Missing on older rows. */
+  purpose_id?: string | null;
+  /** the purpose's name when it was set, so old outings keep their label after a rename or archive */
+  purpose_name?: string | null;
+}
+
+/** A reason for going out (School, Gym, …), shown as a chip when starting an outing (v1.3.1). */
+export interface OutingPurpose extends Base {
+  name: string;
+  /** a Lucide icon key from ui/Icon */
+  icon: string;
+  color: string;
+  sort_order: number;
+  /** hidden from the picker; old outings keep showing it */
+  archived: boolean;
 }
 
 export interface Debt extends Base {

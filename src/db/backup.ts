@@ -33,6 +33,7 @@ const REQUIRED: Record<SyncedTable, string[]> = {
   audits: ['id', 'month', 'snapshot'],
   user_settings: ['id'],
   outings: ['id', 'started_at', 'status', 'home_account_id', 'wallet_account_id'],
+  outing_purposes: ['id', 'name'],
 };
 
 /** Returns a human-readable problem, or null when the file is a usable Dreams backup. */

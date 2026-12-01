@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { Account, Audit, Category, Debt, Dream, DreamEntry, Outing, Transaction, UserSettings } from '../domain/types';
+import type { Account, Audit, Category, Debt, Dream, DreamEntry, Outing, OutingPurpose, Transaction, UserSettings } from '../domain/types';
 
 export interface Meta {
   key: string;
@@ -16,6 +16,7 @@ export class DreamsDB extends Dexie {
   audits!: Table<Audit, string>;
   user_settings!: Table<UserSettings, string>;
   outings!: Table<Outing, string>;
+  outing_purposes!: Table<OutingPurpose, string>;
   meta!: Table<Meta, string>;
 
   constructor(name = 'dreams') {
@@ -36,11 +37,16 @@ export class DreamsDB extends Dexie {
       transactions: 'id, occurred_on, account_id, to_account_id, debt_id, outing_id, dirty, updated_at',
       outings: 'id, status, dirty, updated_at',
     });
+    // v1.3.1: why an outing happened (School, Gym, …)
+    this.version(3).stores({
+      outings: 'id, status, purpose_id, dirty, updated_at',
+      outing_purposes: 'id, dirty, updated_at',
+    });
   }
 }
 
 export const SYNCED_TABLES = [
-  'accounts', 'categories', 'transactions', 'debts', 'dreams', 'dream_entries', 'audits', 'user_settings', 'outings',
+  'accounts', 'categories', 'transactions', 'debts', 'dreams', 'dream_entries', 'audits', 'user_settings', 'outings', 'outing_purposes',
 ] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
 
