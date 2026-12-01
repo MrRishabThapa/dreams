@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { AppProvider, useApp, type SheetEntry } from './lib/app';
 import { ToastProvider } from './ui/Toast';
 import { ActionSheetProvider } from './ui/ActionSheet';
+import { ReviewProvider } from './ui/Review';
 import { TabBar, type Tab } from './ui/TabBar';
 import { UpdateBanner } from './ui/UpdateBanner';
 import { AppLockGate } from './ui/AppLock';
@@ -40,9 +41,11 @@ export function App() {
     <AppProvider>
       <ToastProvider>
         <ActionSheetProvider>
-          <AppLockGate>
-            <Root />
-          </AppLockGate>
+          <ReviewProvider>
+            <AppLockGate>
+              <Root />
+            </AppLockGate>
+          </ReviewProvider>
           <UpdateBanner />
         </ActionSheetProvider>
       </ToastProvider>

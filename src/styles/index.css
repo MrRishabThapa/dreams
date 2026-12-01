@@ -160,6 +160,10 @@ input, textarea, select {
 [data-hide-balances='true'] .money-private {
   filter: blur(7px);
 }
+/* …except inside a review or receipt after "Show amounts" */
+[data-hide-balances='true'] [data-reveal='true'] .money-private {
+  filter: none;
+}
 
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
