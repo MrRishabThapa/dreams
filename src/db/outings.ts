@@ -83,14 +83,17 @@ function placesOrThrow(accounts: Account[]) {
   return { home, wallet };
 }
 
-const OUTING_TABLES = () => [db.outings, db.transactions, db.accounts, db.categories, db.meta];
+const OUTING_TABLES = () => [db.outings, db.transactions, db.accounts, db.categories, db.outing_purposes, db.meta];
 
 export async function lastCarried(): Promise<Minor | null> {
   return getMeta<Minor | null>('outing:lastCarried', null);
 }
 
-/** Starts a session: one transfer Home → Wallet for `carried` (none for 0, when the wallet already has cash). */
-export async function startOuting(carried: Minor, note = ''): Promise<Outing> {
+/**
+ * Starts a session: one transfer Home → Wallet for `carried` (none for 0, when the wallet already
+ * has cash). `purposeId` is why (School, Gym…); its name is saved on the outing too.
+ */
+export async function startOuting(carried: Minor, note = '', purposeId: string | null = null): Promise<Outing> {
   return db.transaction('rw', OUTING_TABLES(), async () => {
     const l = await ledgerNow();
     const { home, wallet } = placesOrThrow(l.accounts);
@@ -99,6 +102,8 @@ export async function startOuting(carried: Minor, note = ''): Promise<Outing> {
     const walletBal = balance(wallet, l.transactions);
     const check = checkStart(carried, homeBal, walletBal);
     if (!check.ok) throw new Error(check.reason === 'more' ? `Only ${formatMoney(homeBal)} is at home` : check.reason);
+    const purpose = purposeId ? await db.outing_purposes.get(purposeId) : undefined;
+    if (purposeId && (!purpose || purpose.deleted_at)) throw new Error('That purpose was deleted. Pick another.');
     const id = uuid();
     const startedAt = new Date().toISOString();
     let txId: string | null = null;
@@ -114,8 +119,11 @@ export async function startOuting(carried: Minor, note = ''): Promise<Outing> {
       home_account_id: home.id, wallet_account_id: wallet.id,
       wallet_start_minor: walletBal, carried_minor: carried, returned_minor: 0, kept_minor: 0,
       unaccounted_minor: 0, unaccounted_as: null, start_tx_id: txId, end_tx_id: null, diff_tx_id: null, note: note.trim(),
+      // only outings with a purpose carry the keys, so a v1.3.0 server keeps syncing the rest
+      ...(purpose ? { purpose_id: purpose.id, purpose_name: purpose.name } : {}),
     } as Partial<Outing>)) as Outing;
     if (carried > 0) await setMeta('outing:lastCarried', carried);
+    if (purpose) await setMeta('outing:lastPurpose', purpose.id);
     return outing;
   });
 }
