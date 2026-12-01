@@ -89,10 +89,10 @@ describe('purpose defaults', () => {
     await createPurpose({ name: 'college', icon: 'school', color: '#5856D6' });
     await createPurpose({ name: 'Eating out', icon: 'utensils', color: '#FF3B30' });
     await seedPurposes();
-    const names = (await db.outing_purposes.toArray()).map((p) => p.name);
+    const names = livePurposes(await db.outing_purposes.toArray()).map((p) => p.name);
     expect(names).not.toContain('School');
     expect(names).not.toContain('Food');
-    expect(names[0]).toBe('college');
+    expect(names.slice(0, 2)).toEqual(['college', 'Eating out']);
   });
 });
 
