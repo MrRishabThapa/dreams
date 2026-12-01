@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Eye, TriangleAlert } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -186,7 +186,6 @@ function ReviewPanel({ spec, onAnswer }: { spec: ReviewSpec; onAnswer: (v: Revie
 
 function Receipt({ spec, onClose }: { spec: ReceiptSpec & { id: number }; onClose: () => void }) {
   const t = useSpring(SNAPPY);
-  const reduce = useReducedMotion();
   const toast = useToast();
   const r = useReveal();
   const [busy, setBusy] = useState(false);
@@ -223,17 +222,7 @@ function Receipt({ spec, onClose }: { spec: ReceiptSpec & { id: number }; onClos
         <div className="flex items-center gap-3">
           <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden className="shrink-0">
             <circle cx="17" cy="17" r="17" fill="var(--income, #34C759)" />
-            <motion.path
-              d="M10 17.5l4.5 4.5L24 12.5"
-              fill="none"
-              stroke="#fff"
-              strokeWidth="3"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              initial={{ pathLength: reduce ? 1 : 0 }}
-              animate={{ pathLength: 1 }}
-              transition={{ duration: reduce ? 0 : 0.35, delay: reduce ? 0 : 0.1, ease: 'easeOut' }}
-            />
+            <path d="M10 17.5l4.5 4.5L24 12.5" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="draw-check" />
           </svg>
           <div className="min-w-0 flex-1">
             <div className="truncate text-subhead font-semibold">{spec.title}</div>

@@ -255,3 +255,16 @@ input[type='date'].text-right::-webkit-date-and-time-value {
 :root[data-theme='dark'] { --gain: #3DD68C; --loss: #FF6369; }
 .text-gain { color: var(--gain); }
 .text-loss { color: var(--loss); }
+
+/* receipt check mark: drawn once (skipped with Reduce Motion) */
+.draw-check {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 0;
+  animation: draw-check 0.35s 0.1s ease-out backwards;
+}
+@keyframes draw-check {
+  from { stroke-dashoffset: 24; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .draw-check { animation: none; }
+}
