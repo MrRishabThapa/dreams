@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, House, Wallet } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, ChevronDown, House, Wallet } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Sheet } from '../ui/Sheet';
@@ -14,6 +14,10 @@ import { useConfirm } from '../ui/ActionSheet';
 import { useApp } from '../lib/app';
 import { liveCategories, useBalances, useData } from '../db/hooks';
 import { discardOuting, endOuting, lastCarried, startOuting, UNTRACKED } from '../db/outings';
+import { lastPurposeId } from '../db/purposes';
+import { filterByPurpose, livePurposes, purposeOf, purposeTotals, type PurposeLabel } from '../domain/purposes';
+import { Icon, IconTile } from '../ui/Icon';
+import { PurposeBadge, PurposeChips } from './PurposeSheets';
 import { activeOuting, cashPlaces, checkStart, endPlan, formatDuration, outingHistory, outingSummary, outingTxs } from '../domain/outings';
 import { evalExpression, formatMoney, parseMoney } from '../domain/money';
 import { dayLabel, toISODate } from '../domain/dates';
@@ -43,12 +47,18 @@ export function GoOutSheet({ open, onClose, z }: { open: boolean; onClose: () =>
   const toast = useToast();
   const { symbol } = useApp();
   const last = useLiveQuery(() => lastCarried(), []);
+  const lastPurpose = useLiveQuery(() => lastPurposeId(), []);
+  const [picked, setPicked] = useState<string | null>(null);
   const [expr, setExpr] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const places = cashPlaces(data?.accounts ?? []);
   const homeBal = places.home ? bal.get(places.home.id) ?? 0 : 0;
   const walletBal = places.wallet ? bal.get(places.wallet.id) ?? 0 : 0;
+  // the last purpose used (while it's still in the picker), else the first one
+  const purposes = livePurposes(data?.outing_purposes ?? []);
+  const purposeId = picked ?? purposes.find((p) => p.id === lastPurpose)?.id ?? purposes[0]?.id ?? null;
+  const purpose = purposes.find((p) => p.id === purposeId);
 
   // defaults to the last amount taken (until a key is pressed)
   const shown = expr ?? (last ? toExpr(Math.min(last, Math.max(homeBal, 0))) : '');
@@ -62,8 +72,8 @@ export function GoOutSheet({ open, onClose, z }: { open: boolean; onClose: () =>
     if (amount === null || !check?.ok || busy) return;
     setBusy(true);
     try {
-      await startOuting(amount, note);
-      toast({ message: amount > 0 ? `Took ${formatMoney(amount, { symbol })} · have a good time` : 'Outing started' });
+      await startOuting(amount, note, purposeId);
+      toast({ message: amount > 0 ? `Took ${formatMoney(amount, { symbol })}${purpose ? ` for ${purpose.name}` : ''} · have a good time` : 'Outing started' });
       onClose();
     } catch (e) {
       toast({ message: (e as Error).message, tone: 'error' });
@@ -113,6 +123,7 @@ export function GoOutSheet({ open, onClose, z }: { open: boolean; onClose: () =>
           )}
         </div>
         <div className="flex-1" />
+        <PurposeChips value={purposeId} onChange={setPicked} className="pb-1 pt-1" />
         <div className="shrink-0 px-4 pt-2">
           <input
             value={note}
@@ -122,7 +133,7 @@ export function GoOutSheet({ open, onClose, z }: { open: boolean; onClose: () =>
             maxLength={80}
             enterKeyHint="done"
             onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-            className="h-11 w-full rounded-ctl bg-surface px-4 text-[17px] outline-none placeholder:text-label-3"
+            className="h-10 w-full rounded-ctl bg-surface px-4 text-[16px] outline-none placeholder:text-label-3"
           />
         </div>
         <div className="shrink-0 pt-2">
@@ -304,34 +315,70 @@ export function EndOutingSheet({ open, onClose, id, z }: { open: boolean; onClos
 export function OutingsSheet({ open, onClose, z }: { open: boolean; onClose: () => void; z: number }) {
   const data = useData();
   const { openSheet } = useApp();
+  const [filter, setFilter] = useState('all');
   const active = activeOuting(data?.outings ?? []);
-  const list = useMemo(() => outingHistory(data?.outings ?? []), [data]);
+  const byId = useMemo(() => new Map((data?.outing_purposes ?? []).map((p) => [p.id, p])), [data]);
+  const all = useMemo(() => outingHistory(data?.outings ?? []), [data]);
+  const totals = useMemo(() => purposeTotals(all, data?.transactions ?? [], byId), [all, data, byId]);
+  const list = useMemo(() => filterByPurpose(all, filter), [all, filter]);
   const sum = useMemo(() => new Map(list.map((o) => [o.id, outingSummary(o, data?.transactions ?? [])])), [list, data]);
+  const shownTotals = filter === 'all' ? totals : totals.filter((t) => t.key === filter);
+  const activePurpose = active ? purposeOf(active, byId) : null;
   return (
     <Sheet open={open} onClose={onClose} z={z} title="Outings" label="Outings" right={<NavButton onClick={onClose}>Done</NavButton>}>
       {active && (
         <Group header="Outside now" className="mt-2">
           <Row
-            icon={<OutingTile active />}
-            title={outingWhen(active)}
-            subtitle={<>Carried <Money value={active.carried_minor} /></>}
+            icon={<OutingTile active p={activePurpose} />}
+            title={activePurpose ? activePurpose.name : outingWhen(active)}
+            subtitle={<>{activePurpose ? `${outingWhen(active)} · ` : ''}Carried <Money value={active.carried_minor} /></>}
             chevron
             onPress={() => openSheet({ kind: 'endOuting', id: active.id })}
           />
+        </Group>
+      )}
+      {all.length > 0 && totals.length > 1 && (
+        <div className="no-scrollbar mt-4 flex gap-2 overflow-x-auto px-4" role="radiogroup" aria-label="Filter by purpose" data-testid="purpose-filter">
+          <Chip role="radio" aria-checked={filter === 'all'} active={filter === 'all'} onClick={() => setFilter('all')}>All</Chip>
+          {totals.map((t) => (
+            <Chip key={t.key} role="radio" aria-checked={filter === t.key} active={filter === t.key} onClick={() => setFilter(t.key)} icon={<Icon name={t.icon} size={15} style={filter === t.key ? undefined : { color: t.color }} />}>
+              {t.name}
+            </Chip>
+          ))}
+        </div>
+      )}
+      {shownTotals.length > 0 && (
+        <Group header={filter === 'all' ? 'By purpose' : 'Totals'} className="mt-4" footer="Spent is what you logged while out. Untracked is cash that went missing.">
+          {shownTotals.map((t) => (
+            <Row
+              key={t.key}
+              icon={<IconTile name={t.icon} color={t.color} />}
+              title={t.name}
+              subtitle={
+                <span data-testid="purpose-total">
+                  {t.trips} trip{t.trips === 1 ? '' : 's'} · avg <Money value={t.avgPerTrip} />
+                  {t.untracked > 0 ? <> · <span className="text-warn"><Money value={t.untracked} /> untracked</span></> : null}
+                </span>
+              }
+              value={<Money value={t.spent} className="text-label" />}
+            />
+          ))}
         </Group>
       )}
       {list.length ? (
         <Group header="History" className="mt-6" footer="Spending while out already counts in your monthly totals; this is just where it happened.">
           {list.map((o) => {
             const s = sum.get(o.id)!;
+            const p = purposeOf(o, byId);
             return (
               <Row
                 key={o.id}
-                icon={<OutingTile />}
+                icon={<OutingTile p={p} />}
                 title={outingWhen(o)}
                 subtitle={
                   <>
                     {s.unaccounted ? <><span className="text-warn"><Money value={Math.abs(s.unaccounted)} /> {s.unaccounted > 0 ? 'untracked' : 'extra'}</span> · </> : null}
+                    {p ? `${p.name} · ` : ''}
                     {formatDuration(s.durationMs)}
                     {o.note ? ` · ${o.note}` : ''}
                   </>
@@ -350,7 +397,8 @@ export function OutingsSheet({ open, onClose, z }: { open: boolean; onClose: () 
   );
 }
 
-function OutingTile({ active }: { active?: boolean }) {
+function OutingTile({ active, p }: { active?: boolean; p?: PurposeLabel | null }) {
+  if (p) return <IconTile name={p.icon} color={p.color} />;
   return (
     <span className={`inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[8px] text-white ${active ? 'bg-accent' : 'bg-[#34C759]'}`}>
       <Wallet size={17} />
@@ -362,11 +410,14 @@ function OutingTile({ active }: { active?: boolean }) {
 
 export function OutingDetailSheet({ open, onClose, id, justEnded, z }: { open: boolean; onClose: () => void; id: string; justEnded?: boolean; z: number }) {
   const data = useData();
+  const { openSheet } = useApp();
+  const byId = useMemo(() => new Map((data?.outing_purposes ?? []).map((p) => [p.id, p])), [data]);
   const o = data?.outings.find((x) => x.id === id);
   const accounts = useMemo(() => new Map((data?.accounts ?? []).map((a) => [a.id, a])), [data]);
   const categories = useMemo(() => new Map((data?.categories ?? []).map((c) => [c.id, c])), [data]);
   if (!o || !data) return <Sheet open={open} onClose={onClose} z={z}>{null}</Sheet>;
   const s = outingSummary(o, data.transactions);
+  const purpose = purposeOf(o, byId);
   const txs = data.transactions.filter((t) => !t.deleted_at && t.outing_id === o.id && (t.type !== 'transfer'));
   return (
     <Sheet open={open} onClose={onClose} z={z} title={justEnded ? 'Welcome Home' : 'Outing'} label="Outing summary" right={<NavButton bold={justEnded} onClick={onClose}>Done</NavButton>}>
@@ -375,7 +426,17 @@ export function OutingDetailSheet({ open, onClose, id, justEnded, z }: { open: b
           {outingWhen(o)}
           {o.ended_at ? ` – ${timeOf(o.ended_at)}` : ''} · {formatDuration(s.durationMs)}
         </div>
-        {o.note && <div className="mt-0.5 text-subhead">{o.note}</div>}
+        <button
+          type="button"
+          onClick={() => openSheet({ kind: 'pickPurpose', outingId: o.id })}
+          className="pressable mx-auto mt-2 flex min-h-[36px] max-w-full items-center gap-1.5 rounded-full bg-surface px-3 text-subhead font-medium shadow-card"
+          aria-label="Change purpose"
+          data-testid="outing-purpose"
+        >
+          {purpose ? <PurposeBadge p={purpose} /> : <span className="text-label-2">Add a purpose</span>}
+          <ChevronDown size={15} className="shrink-0 text-label-2" />
+        </button>
+        {o.note && <div className="mt-1 text-subhead">{o.note}</div>}
         <div className="mt-2 text-footnote font-medium text-label-2">Spent outside</div>
         <Money value={s.spent} className="rounded-num block text-[40px] font-bold leading-[48px]" data-testid="outing-spent" />
       </div>
