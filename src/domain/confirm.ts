@@ -133,11 +133,12 @@ export function rebalancePlan(current: Minor, target: Minor, kind: AccountKind):
   return { diff, recordedAs, netWorthDelta: diff };
 }
 
-export const REBALANCE_TEXT: Record<RebalancePlan['recordedAs'], string> = {
-  nothing: 'Nothing is written: it already matches.',
-  correction: 'One adjustment entry: a correction, not income or spending.',
-  gain: 'One adjustment entry, counted as investment gain.',
-  loss: 'One adjustment entry, counted as investment loss.',
+/** How the review and receipt name the adjustment entry. */
+export const RECORDED_AS: Record<RebalancePlan['recordedAs'], string> = {
+  nothing: 'Nothing (it matches)',
+  correction: 'Adjustment, not income or spending',
+  gain: 'Investment gain',
+  loss: 'Investment loss',
 };
 
 export interface ImportTotals {
