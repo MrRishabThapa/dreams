@@ -14,8 +14,12 @@ import { useConfirm } from '../ui/ActionSheet';
 import { useApp } from '../lib/app';
 import { PALETTE } from '../lib/catalog';
 import { liveAccounts, useData } from '../db/hooks';
-import { createDebt, deleteDebt, getMeta, recordPayment, restore, softDelete, undoDeleteDebt, updateDebt } from '../db/repo';
-import { debtHistory, debtStatus, dueLabel, type DebtStatus } from '../domain/debts';
+import { createDebt, deleteDebt, getMeta, recordPayment, softDelete, undoDeleteDebt, updateDebt } from '../db/repo';
+import { recordChanges } from '../db/undo';
+import { useReview } from '../ui/Review';
+import { BalanceMove, balanceLines, useTxReview } from '../ui/moneyReview';
+import { entryAmounts, largeAmount, negativeWarnings, txPreview } from '../domain/confirm';
+import { debtHistory, debtStatus, debtTxType, dueLabel, type DebtStatus } from '../domain/debts';
 import { formatMoney, parseMoney } from '../domain/money';
 import { dayLabel, shortDate, today } from '../domain/dates';
 import type { Account, Debt } from '../domain/types';
@@ -98,6 +102,7 @@ export function DebtSheet({ open, onClose, debt, direction, z }: { open: boolean
   const data = useData();
   const { openSheet, symbol } = useApp();
   const toast = useToast();
+  const { review, receipt, prefs } = useReview();
   const accounts = liveAccounts(data);
   const existingOpen = useMemo(() => (debt && data ? data.transactions.find((t) => !t.deleted_at && t.debt_id === debt.id && t.debt_event === 'open') : undefined), [debt, data]);
   const defaultAccount = useDefaultAccount(accounts);
@@ -117,21 +122,40 @@ export function DebtSheet({ open, onClose, debt, direction, z }: { open: boolean
   const valid = person.trim().length > 0 && parsed !== null && parsed > 0 && (!withCash || !!accountId) && (!dueOn || dueOn >= openedOn);
 
   const save = async () => {
-    if (!valid) return;
+    if (!valid || !data) return;
     const input = { person, direction: dir, amount_minor: parsed!, opened_on: openedOn, due_on: dueOn, note, cashAccountId: withCash ? accountId : null };
+    // can't shrink below what has already been paid
+    const paid = debt ? debtStatus(debt, data.transactions, today()).paid : 0;
+    if (debt && parsed! < paid) {
+      toast({ message: `${formatMoney(paid, { symbol })} is already paid`, tone: 'error' });
+      return;
+    }
+    const cash = withCash && accountId ? { type: debtTxType(dir, 'open'), amount_minor: parsed!, account_id: accountId, to_account_id: null, occurred_on: openedOn } : undefined;
+    const p = txPreview(data.accounts, data.transactions, existingOpen, cash);
+    const fmt = (v: number) => formatMoney(v, { symbol });
+    const answer = await review({
+      kind: 'debt',
+      title: debt ? `Save changes to this debt?` : dir === 'owe' ? `You owe ${person.trim()}?` : `${person.trim()} owes you?`,
+      amount: { value: parsed!, tone: 'none', caption: dir === 'owe' ? 'You owe them' : 'They owe you' },
+      lines: [
+        { label: 'Person', value: person.trim() },
+        { label: 'Date', value: dayLabel(openedOn) },
+        ...(dueOn ? [{ label: 'Due', value: dayLabel(dueOn) }] : []),
+        ...(p.changes.length ? balanceLines(p.changes) : [{ label: 'Cash', value: 'Not recorded in an account' }]),
+        ...(note.trim() ? [{ label: 'Note', value: note.trim() }] : []),
+      ],
+      warnings: [largeAmount(parsed!, entryAmounts(data.transactions), prefs, fmt), ...negativeWarnings(p.changes, fmt)].filter((w): w is string => !!w),
+    });
+    if (answer === 'edit') return;
+    if (answer === 'cancel') return onClose();
     try {
-      if (debt) {
-        // can't shrink below what has already been paid
-        const paid = data ? debtStatus(debt, data.transactions, today()).paid : 0;
-        if (parsed! < paid) {
-          toast({ message: `${formatMoney(paid, { symbol })} is already paid`, tone: 'error' });
-          return;
-        }
-        await updateDebt(debt, input);
-      } else {
-        await createDebt(input);
-        toast({ message: dir === 'owe' ? `You owe ${person.trim()} ${formatMoney(parsed!, { symbol })}` : `${person.trim()} owes you ${formatMoney(parsed!, { symbol })}` });
-      }
+      const { undo } = await recordChanges<unknown>(() => (debt ? updateDebt(debt, input) : createDebt(input)));
+      receipt({
+        title: debt ? 'Debt saved' : dir === 'owe' ? `You owe ${person.trim()}` : `${person.trim()} owes you`,
+        amount: { value: parsed! },
+        lines: p.changes.map((c) => ({ label: c.account.name, value: <Money value={c.after} /> })),
+        undo,
+      });
       onClose();
     } catch (e) {
       toast({ message: (e as Error).message, tone: 'error' });
@@ -210,6 +234,7 @@ export function DebtDetailSheet({ open, onClose, id, z }: { open: boolean; onClo
   const data = useData();
   const { openSheet, symbol } = useApp();
   const toast = useToast();
+  const txReview = useTxReview();
   const confirm = useConfirm();
   const debt = data?.debts.find((d) => d.id === id);
   const accounts = useMemo(() => new Map((data?.accounts ?? []).map((a) => [a.id, a])), [data]);
@@ -232,8 +257,11 @@ export function DebtDetailSheet({ open, onClose, id, z }: { open: boolean; onClo
   };
 
   const delPayment = async (txId: string) => {
-    await softDelete('transactions', [txId]);
-    toast({ message: 'Payment deleted', action: { label: 'Undo', onPress: () => void restore('transactions', [txId]) } });
+    const t = data.transactions.find((x) => x.id === txId);
+    if (!t || (await txReview.ask({ data, before: t, title: 'Delete this payment?' })) !== 'confirm') return;
+    const changes = txPreview(data.accounts, data.transactions, t, undefined).changes;
+    const { undo } = await recordChanges(() => softDelete('transactions', [txId]));
+    txReview.done('Payment deleted', t, changes, undo);
   };
 
   return (
@@ -315,6 +343,7 @@ export function PaymentSheet({ open, onClose, debtId, z }: { open: boolean; onCl
   const data = useData();
   const { openSheet, symbol } = useApp();
   const toast = useToast();
+  const { review, receipt } = useReview();
   const accounts = liveAccounts(data);
   const defaultAccount = useDefaultAccount(accounts);
   const debt = data?.debts.find((d) => d.id === debtId);
@@ -336,10 +365,31 @@ export function PaymentSheet({ open, onClose, debtId, z }: { open: boolean; onCl
 
   const save = async () => {
     if (!valid) return;
+    const left = st.remaining - parsed!;
+    const shape = { type: debtTxType(debt.direction, 'pay'), amount_minor: parsed!, account_id: accountId!, to_account_id: null, occurred_on: on };
+    const p = txPreview(data.accounts, data.transactions, undefined, shape);
+    const answer = await review({
+      kind: 'debt',
+      title: owe ? `Pay ${debt.person}?` : `Collect from ${debt.person}?`,
+      amount: { value: parsed!, tone: owe ? 'none' : 'income' },
+      lines: [
+        { label: 'Still to settle', value: <BalanceMove c={{ before: st.remaining, after: left }} /> },
+        ...balanceLines(p.changes),
+        { label: 'Date', value: dayLabel(on) },
+        ...(note.trim() ? [{ label: 'Note', value: note.trim() }] : []),
+      ],
+      warnings: negativeWarnings(p.changes, (v) => formatMoney(v, { symbol })),
+    });
+    if (answer === 'edit') return;
+    if (answer === 'cancel') return onClose();
     try {
-      await recordPayment(debt, { amount_minor: parsed!, account_id: accountId!, occurred_on: on, note });
-      const left = st.remaining - parsed!;
-      toast({ message: left === 0 ? `Settled with ${debt.person}` : `${formatMoney(left, { symbol })} left` });
+      const { undo } = await recordChanges(() => recordPayment(debt, { amount_minor: parsed!, account_id: accountId!, occurred_on: on, note }));
+      receipt({
+        title: left === 0 ? `Settled with ${debt.person}` : owe ? `Paid ${debt.person}` : `Collected from ${debt.person}`,
+        amount: { value: parsed! },
+        lines: [{ label: 'Left', value: <Money value={left} /> }, ...p.changes.map((c) => ({ label: c.account.name, value: <Money value={c.after} /> }))],
+        undo,
+      });
       onClose();
     } catch (e) {
       toast({ message: (e as Error).message, tone: 'error' });
