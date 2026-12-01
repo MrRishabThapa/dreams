@@ -4,6 +4,7 @@ import {
   Wallet, Plane, Car, Laptop, Heart, Bike, Camera, Gem, TreePalm, Shield, Baby, Music, Star, Coffee, Fuel, Wifi, Dumbbell,
   Shirt, PawPrint, Plug, Pill, BookOpen, Gamepad2, Ticket, Wrench, Coins, Building2, HandHeart,
   Watch, ShoppingCart, Sparkles, Repeat, Palette, Umbrella, BadgePercent, Headphones, Scissors, Hammer,
+  School, Smile, ClipboardList, MapPin, PartyPopper, Hospital, Trees, Mountain, Footprints,
   type LucideIcon, type LucideProps,
 } from 'lucide-react';
 
@@ -18,6 +19,8 @@ const MAP: Record<string, LucideIcon> = {
   gamepad: Gamepad2, ticket: Ticket, wrench: Wrench, coins: Coins, building: Building2, 'hand-heart': HandHeart,
   watch: Watch, 'shopping-cart': ShoppingCart, sparkles: Sparkles, repeat: Repeat, palette: Palette, umbrella: Umbrella,
   'badge-percent': BadgePercent, headphones: Headphones, scissors: Scissors, hammer: Hammer,
+  school: School, smile: Smile, 'clipboard-list': ClipboardList, 'map-pin': MapPin, 'party-popper': PartyPopper,
+  hospital: Hospital, trees: Trees, mountain: Mountain, footprints: Footprints,
 };
 
 /** Icons offered in the category editor. */
@@ -27,6 +30,14 @@ export const CATEGORY_ICONS = [
   'book-open', 'users', 'baby', 'paw-print', 'clapperboard', 'gamepad', 'ticket', 'music', 'headphones', 'palette',
   'camera', 'laptop', 'smartphone', 'repeat', 'gift', 'hand-heart', 'wrench', 'hammer', 'umbrella', 'shield',
   'badge-percent', 'landmark', 'building', 'briefcase', 'store', 'coins', 'circle-ellipsis',
+];
+
+/** Icons offered for outing purposes. */
+export const PURPOSE_ICONS = [
+  'school', 'graduation-cap', 'book-open', 'dumbbell', 'bike', 'footprints', 'shopping-bag', 'shopping-cart', 'briefcase',
+  'laptop', 'smile', 'party-popper', 'users', 'house', 'heart', 'baby', 'utensils', 'coffee', 'clipboard-list', 'wrench',
+  'plane', 'bus', 'car', 'fuel', 'map-pin', 'trees', 'mountain', 'hospital', 'pill', 'scissors', 'clapperboard', 'ticket',
+  'music', 'gamepad', 'camera', 'paw-print', 'landmark', 'store', 'gift', 'star', 'circle-ellipsis',
 ];
 
 export function Icon({ name, ...p }: { name: string | null | undefined } & Omit<LucideProps, 'name'>) {

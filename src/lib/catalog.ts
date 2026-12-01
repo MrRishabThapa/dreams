@@ -73,3 +73,25 @@ export const DEFAULT_CATEGORIES: DefaultCategory[] = [
   { name: 'Interest', type: 'income', icon: 'percent', color: PALETTE.teal },
   { name: 'Other', type: 'income', icon: 'circle-ellipsis', color: PALETTE.gray },
 ];
+
+export interface DefaultPurpose {
+  name: string;
+  icon: string;
+  color: string;
+  /** other names that count as this purpose already being there */
+  aliases?: string[];
+}
+
+/** Why he goes out: seeded once per install with stable ids (see db/purposes.ts), in picker order. */
+export const DEFAULT_PURPOSES: DefaultPurpose[] = [
+  { name: 'School', icon: 'school', color: PALETTE.indigo, aliases: ['College', 'Class'] },
+  { name: 'Gym', icon: 'dumbbell', color: PALETTE.orange },
+  { name: 'Shopping', icon: 'shopping-bag', color: PALETTE.pink },
+  { name: 'Work', icon: 'briefcase', color: PALETTE.blue, aliases: ['Office'] },
+  { name: 'Friends', icon: 'smile', color: PALETTE.purple },
+  { name: 'Family', icon: 'users', color: PALETTE.mint },
+  { name: 'Food', icon: 'utensils', color: PALETTE.red, aliases: ['Eating out', 'Food/Eating out'] },
+  { name: 'Errand', icon: 'clipboard-list', color: PALETTE.teal, aliases: ['Errands'] },
+  { name: 'Travel', icon: 'plane', color: PALETTE.cyan, aliases: ['Trip'] },
+  { name: 'Other', icon: 'circle-ellipsis', color: PALETTE.gray },
+];
