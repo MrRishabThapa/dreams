@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { netWorthValue, onboard, typeAmount } from './helpers';
+import { netWorthValue, onboard, typeAmount, autoConfirm } from './helpers';
 import { EMAIL, MOCK_PASSWORD, mockSupabase, pushedTx } from './supabaseMock';
+
+test.beforeEach(async ({ page }) => autoConfirm(page));
 
 /**
  * Sync UI against a mocked Supabase (no real network, no real credentials).

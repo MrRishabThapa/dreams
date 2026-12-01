@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { netWorthValue, onboard, typeAmount } from './helpers';
+import { netWorthValue, onboard, typeAmount, autoConfirm } from './helpers';
+
+test.beforeEach(async ({ page }) => autoConfirm(page));
 
 /**
  * v1.3.0 "Going out": Home 500 → take 150 → spend 40 + 30 while out → home with 60 counted
@@ -106,7 +108,7 @@ async function flow(page: Page, scheme: 'light' | 'dark') {
   await page.getByRole('tab', { name: 'Money' }).click();
   await page.getByRole('button', { name: /^Outings/ }).click();
   const hist = page.getByRole('dialog', { name: 'Outings' });
-  await expect(hist.getByText(/Rs 20 untracked/)).toBeVisible();
+  await expect(hist.getByRole('button', { name: /Rs 20 untracked/ })).toBeVisible();
   await shot(page, scheme, 'v130-06-history');
   await hist.getByRole('button', { name: 'Done' }).click();
 
@@ -138,7 +140,6 @@ test('a mistaken outing can be discarded; deleting the start transfer is blocked
   await page.getByRole('button', { name: /^Edit Cash at home → Cash in wallet/ }).click();
   const edit = page.getByRole('dialog', { name: 'Add transaction' });
   await edit.getByRole('button', { name: 'Delete transaction' }).click();
-  await page.getByRole('button', { name: 'Delete Transaction', exact: true }).click();
   await expect(page.getByText('This transfer started your outing. To undo it, discard the outing.')).toBeVisible();
   await edit.getByRole('button', { name: 'Cancel' }).click();
 

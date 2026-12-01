@@ -51,3 +51,21 @@ export async function goOffline(page: Page) {
   await page.reload();
   await expect(page.getByTestId('net-worth')).toBeVisible();
 }
+
+/**
+ * For flows that aren't about confirmations (v1.3.1): tap Confirm (or Delete) as soon as the
+ * review sheet shows, so they read as before but still go through the review. Runs in the page
+ * (survives reloads); e2e/confirm.spec.ts covers the review itself without it.
+ */
+export async function autoConfirm(page: Page) {
+  await page.addInitScript(() => {
+    const tap = () => {
+      const b = document.querySelector<HTMLButtonElement>('[data-testid="review-sheet"] [data-testid="review-confirm"]');
+      if (b && !b.dataset.tapped) {
+        b.dataset.tapped = '1';
+        b.click();
+      }
+    };
+    new MutationObserver(tap).observe(document, { subtree: true, childList: true });
+  });
+}

@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { netWorthValue, onboard } from './helpers';
+import { netWorthValue, onboard, autoConfirm } from './helpers';
+
+test.beforeEach(async ({ page }) => autoConfirm(page));
 
 const iso = (offsetDays: number) => {
   const d = new Date();
@@ -85,7 +87,7 @@ test('offline: borrow 50,000 with cash, repay 20,000 → 30,000 left, net worth 
   await detail.getByRole('button', { name: 'Delete Debt' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete Debt' }).click();
   await expect(page.getByRole('button', { name: 'Hari, I owe' })).toBeHidden();
-  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('status').filter({ hasText: 'Debt deleted' }).getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByRole('button', { name: 'Hari, I owe' })).toContainText('Rs 30,000');
 
   // survives an offline reload

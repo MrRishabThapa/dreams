@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { netWorthValue, onboard } from './helpers';
+import { netWorthValue, onboard, autoConfirm } from './helpers';
 import { EMAIL, MOCK_PASSWORD, mockSupabase } from './supabaseMock';
+
+test.beforeEach(async ({ page }) => autoConfirm(page));
 
 /**
  * Face ID and Forgot PIN. Playwright's WebKit has no Face ID, so a stand-in platform

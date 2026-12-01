@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { netWorthValue, onboard, typeAmount } from './helpers';
+import { netWorthValue, onboard, typeAmount, autoConfirm } from './helpers';
+
+test.beforeEach(async ({ page }) => autoConfirm(page));
 
 test('category picker: 10 tiles + More + New, More opens the rest with search', async ({ page }) => {
   await onboard(page, { balance: '10000' });

@@ -2,9 +2,11 @@ import { expect, test } from '@playwright/test';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { goOffline, netWorthValue, onboard, typeAmount } from './helpers';
+import { goOffline, netWorthValue, onboard, typeAmount, autoConfirm } from './helpers';
 // @ts-expect-error plain ESM dev script
 import { demoYear } from '../scripts/demo-year.mjs';
+
+test.beforeEach(async ({ page }) => autoConfirm(page));
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const now = new Date();

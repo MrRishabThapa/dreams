@@ -2,9 +2,11 @@ import { expect, test, type Page } from '@playwright/test';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { goOffline, onboard, typeAmount } from './helpers';
+import { goOffline, onboard, typeAmount, autoConfirm } from './helpers';
 // @ts-expect-error plain ESM dev script
 import { demoYear } from '../scripts/demo-year.mjs';
+
+test.beforeEach(async ({ page }) => autoConfirm(page));
 
 async function setVisibility(page: Page, state: 'hidden' | 'visible') {
   await page.evaluate((s) => {

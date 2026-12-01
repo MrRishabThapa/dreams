@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { onboard, typeAmount } from './helpers';
+import { onboard, typeAmount, autoConfirm } from './helpers';
 import { EMAIL, MOCK_PASSWORD, mockSupabase } from './supabaseMock';
+
+test.beforeEach(async ({ page }) => autoConfirm(page));
 
 /** Sync screens against the mocked Supabase. SHOTS=1 to run. */
 test.skip(!process.env.SHOTS, 'set SHOTS=1 to capture screenshots');

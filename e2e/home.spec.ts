@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { onboard, typeAmount } from './helpers';
+import { onboard, typeAmount, autoConfirm } from './helpers';
+
+test.beforeEach(async ({ page }) => autoConfirm(page));
 
 async function addTx(page: Page, kind: 'Expense' | 'Income', amount: string, category: string, yesterday: boolean) {
   await page.getByRole('button', { name: 'Add transaction', exact: true }).click();

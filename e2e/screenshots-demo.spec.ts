@@ -1,9 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
+import { autoConfirm } from './helpers';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 // @ts-expect-error plain ESM dev script
 import { demoYear } from '../scripts/demo-year.mjs';
+
+test.beforeEach(async ({ page }) => autoConfirm(page));
 
 /** Screens that need a lived-in year of data (restored from the dev demo backup). SHOTS=1 to run. */
 test.skip(!process.env.SHOTS, 'set SHOTS=1 to capture screenshots');

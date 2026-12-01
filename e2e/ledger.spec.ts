@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { addAccount, netWorthValue, onboard, typeAmount } from './helpers';
+import { addAccount, netWorthValue, onboard, typeAmount, autoConfirm } from './helpers';
+
+test.beforeEach(async ({ page }) => autoConfirm(page));
 
 test('onboarding lands on Home with the opening balance as net worth', async ({ page }) => {
   await onboard(page, { balance: '12,500.50' });
@@ -45,12 +47,11 @@ test('edit, then delete with undo', async ({ page }) => {
   await sheet.getByRole('button', { name: 'Save', exact: true }).last().click();
   await expect.poll(() => netWorthValue(page)).toBe(96000);
 
-  // delete via edit sheet, confirm in action sheet, then undo
+  // delete via edit sheet (the review confirms it), then undo from the receipt
   await page.getByRole('button', { name: 'Edit Transport' }).click();
   await page.getByRole('button', { name: 'Delete transaction' }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete Transaction' }).click();
   await expect.poll(() => netWorthValue(page)).toBe(100000);
-  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.getByTestId('receipt').getByRole('button', { name: 'Undo' }).click();
   await expect.poll(() => netWorthValue(page)).toBe(96000);
 });
 

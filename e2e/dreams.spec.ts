@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { addAccount, goOffline, netWorthValue, onboard } from './helpers';
+import { addAccount, goOffline, netWorthValue, onboard, autoConfirm } from './helpers';
+
+test.beforeEach(async ({ page }) => autoConfirm(page));
 
 test('offline: fund a dream with a linked transfer (balances move, net worth unchanged), then complete it', async ({ page }) => {
   await onboard(page, { name: 'Cash', balance: '100000' });

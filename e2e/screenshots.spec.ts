@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { addAccount, onboard, typeAmount } from './helpers';
+import { addAccount, onboard, typeAmount, autoConfirm } from './helpers';
+
+test.beforeEach(async ({ page }) => autoConfirm(page));
 
 /**
  * Captures every Phase 0–1 screen in light and dark into screenshots/<scheme>/.

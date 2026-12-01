@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { addAccount, onboard } from './helpers';
+import { addAccount, onboard, autoConfirm } from './helpers';
+
+test.beforeEach(async ({ page }) => autoConfirm(page));
 
 const CSV = `eSewa Statement
 Date,Description,Debit,Credit,Balance,Reference
@@ -69,7 +71,8 @@ test('eSewa: update balance (reconcile), import a CSV statement, re-import is sa
   await upd.getByLabel('Balance in the app').fill('4800');
   await expect(upd.getByText('−Rs 39.75')).toBeVisible();
   await upd.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Balance updated (−Rs 39.75)')).toBeVisible();
+  await expect(page.getByTestId('receipt')).toContainText('Balance updated');
+  await expect(page.getByTestId('receipt')).toContainText('−Rs 39.75');
 
   // 5. wallet audit on the account screen
   const card = detail.getByRole('region', { name: 'eSewa audit' });
