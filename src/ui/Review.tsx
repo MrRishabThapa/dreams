@@ -27,7 +27,7 @@ export interface ReviewLine {
 export interface ReviewSpec {
   kind: ConfirmKind;
   title: string;
-  amount?: { value: Minor; tone?: 'income' | 'expense' | 'none'; signed?: boolean; caption?: string };
+  amount?: { value: Minor; tone?: 'income' | 'expense' | 'none' | 'auto'; signed?: boolean; caption?: string };
   lines: ReviewLine[];
   /** the stronger warning lines (large amount, going negative) */
   warnings?: string[];
@@ -41,7 +41,7 @@ export type ReviewAnswer = 'confirm' | 'edit' | 'cancel';
 
 export interface ReceiptSpec {
   title: string;
-  amount?: { value: Minor; tone?: 'income' | 'expense' | 'none'; signed?: boolean };
+  amount?: { value: Minor; tone?: 'income' | 'expense' | 'none' | 'auto'; signed?: boolean };
   lines?: ReviewLine[];
   /** what Undo reverses; no token, no Undo */
   undo?: UndoToken | null;
