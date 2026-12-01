@@ -4,9 +4,12 @@ import { Sheet } from '../ui/Sheet';
 import { Button, NavButton } from '../ui/Button';
 import { Group, Row } from '../ui/List';
 import { Money } from '../ui/Money';
-import { useToast } from '../ui/Toast';
 import { liveCategories, useBalances, useData } from '../db/hooks';
-import { softDelete } from '../db/repo';
+import { recordChanges } from '../db/undo';
+import { useReview } from '../ui/Review';
+import { BalanceMove } from '../ui/moneyReview';
+import { importTotals } from '../domain/confirm';
+import { formatMoney } from '../domain/money';
 import { getMapping, getRules, importRows, rememberMapping, type ImportPick } from '../db/imports';
 import {
   applyMapping, EMPTY_MAPPING, headerSignature, mappingReady, markDuplicates, parsePasted, readTable, ruleKey, suggestCategory,
@@ -52,7 +55,7 @@ function Select({ value, onChange, label, children }: { value: string; onChange:
 export function ImportSheet({ open, onClose, accountId, z }: { open: boolean; onClose: () => void; accountId: string; z: number }) {
   const data = useData();
   const bal = useBalances(data);
-  const toast = useToast();
+  const { review, receipt } = useReview();
   const fileRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<Step>('source');
   const [table, setTable] = useState<Table | null>(null);
@@ -120,10 +123,33 @@ export function ImportSheet({ open, onClose, accountId, z }: { open: boolean; on
 
   const doImport = async () => {
     if (!data || !chosen.length) return;
+    const t = importTotals(picks);
+    const after = current + t.totalIn - t.totalOut;
+    const answer = await review({
+      kind: 'import',
+      title: `Import ${t.count} transaction${t.count === 1 ? '' : 's'}?`,
+      amount: { value: t.totalIn - t.totalOut, signed: true, tone: 'auto', caption: 'Net change' },
+      lines: [
+        { label: 'Money in', value: <Money value={t.totalIn} className="text-income" /> },
+        { label: 'Money out', value: <Money value={t.totalOut} /> },
+        { label: 'Duplicates skipped', value: String(t.duplicates) },
+        ...(t.skipped ? [{ label: 'Left out', value: String(t.skipped) }] : []),
+        { label: account?.name ?? 'Account', value: <BalanceMove c={{ before: current, after }} /> },
+      ],
+      warnings: after < 0 && after < current ? [`This leaves ${account?.name ?? 'the account'} at ${formatMoney(after)}.`] : [],
+    });
+    if (answer === 'edit') return;
+    if (answer === 'cancel') return onClose();
     setBusy(true);
     try {
-      const r = await importRows(accountId, picks, data.categories);
-      toast({ message: `Imported ${r.added} transaction${r.added === 1 ? '' : 's'}`, action: { label: 'Undo', onPress: () => void softDelete('transactions', r.ids) } });
+      const { result: r, undo } = await recordChanges(() => importRows(accountId, picks, data.categories));
+      receipt({
+        title: `Imported ${r.added} transaction${r.added === 1 ? '' : 's'}`,
+        amount: { value: t.totalIn - t.totalOut, signed: true },
+        lines: [{ label: account?.name ?? 'Balance', value: <Money value={after} /> }],
+        undo,
+        undoneMessage: 'Import undone',
+      });
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Import failed. Nothing was changed.');
