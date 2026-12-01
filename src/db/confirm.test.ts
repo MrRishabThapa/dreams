@@ -173,7 +173,7 @@ describe('undo', () => {
 
   it('a rebalance, a debt with cash, a payment, a delete and an import each reverse exactly', async () => {
     const start = JSON.stringify(await snapshotAll());
-    const steps = [
+    const steps: (() => Promise<unknown>)[] = [
       () => correctBalance(bank.id, Rs(1000), Rs(1234)),
       () => createDebt({ person: 'Sita', direction: 'owed', amount_minor: Rs(300), opened_on: today(), cashAccountId: bank.id }),
       async () => {
