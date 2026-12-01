@@ -31,6 +31,7 @@ import { DreamDetailSheet, DreamMoneySheet, DreamSheet } from './sheets/DreamShe
 import { getMeta, migrateCategories } from './db/repo';
 import { migrateCashPlaces } from './db/outings';
 import { seedPurposes } from './db/purposes';
+import { PickPurposeSheet, PurposeSheet, PurposesSheet } from './sheets/PurposeSheets';
 import { EndOutingSheet, GoOutSheet, OutingDetailSheet, OutingsSheet } from './sheets/OutingSheets';
 import { db } from './db/db';
 
@@ -173,6 +174,12 @@ function SheetFor({ entry, z }: { entry: SheetEntry; z: number }) {
       return <DreamMoneySheet open={open} onClose={close} z={z} dreamId={req.dreamId} mode={req.mode} />;
     case 'categories':
       return <CategoriesSheet open={open} onClose={close} z={z} />;
+    case 'purposes':
+      return <PurposesSheet open={open} onClose={close} z={z} />;
+    case 'purpose':
+      return <PurposeSheet open={open} onClose={close} z={z} purpose={req.purpose} onSaved={req.onSaved} />;
+    case 'pickPurpose':
+      return <PickPurposeSheet open={open} onClose={close} z={z} outingId={req.outingId} />;
     case 'category':
       return <CategorySheet open={open} onClose={close} z={z} category={req.category} type={req.type} onSaved={req.onSaved} />;
     case 'patchNotes':

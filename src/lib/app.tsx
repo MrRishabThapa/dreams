@@ -28,6 +28,11 @@ export type SheetReq =
   | { kind: 'sync' }
   | { kind: 'categories' }
   | { kind: 'patchNotes' }
+  | { kind: 'purposes' }
+  /** onSaved: a new purpose was added from a picker (it gets selected there) */
+  | { kind: 'purpose'; purpose?: import('../domain/types').OutingPurpose; onSaved?: (p: import('../domain/types').OutingPurpose) => void }
+  | { kind: 'pickPurpose'; outingId: string }
+  | { kind: 'confirmations' }
   /** onSaved: a new category was added from a picker (it gets selected there) */
   | { kind: 'category'; category?: import('../domain/types').Category; type: 'income' | 'expense'; onSaved?: (c: import('../domain/types').Category) => void };
 
